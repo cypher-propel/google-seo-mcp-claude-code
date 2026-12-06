@@ -2,9 +2,9 @@ name: google-seo-mcp
 
 services:
   google-seo-mcp:
-    # Supply a reviewed release as registry/repository@sha256:<digest>.
-    # Source template only: the historical wheel/image recipe is NOT qualified
-    # for dual OAuth. New packaging/image and operator cutover gates remain.
+    # Supply the reviewed release's immutable local sha256 image ID.
+    # Source template only; see the active archive-only build/release runbook.
+    # No deployment-time build, pull or inferred registry RepoDigest.
     image: "${GOOGLE_SEO_IMAGE:?Set the qualified immutable image reference}"
     platform: linux/amd64
     command: ["--transport", "streamable-http"]
@@ -34,6 +34,11 @@ services:
       # Overrides must retain the loopback:8000 Host used by the healthcheck.
       GOOGLE_SEO_ACCEPTED_HOSTS: "${GOOGLE_SEO_ACCEPTED_HOSTS:-google-seo.mcp.propel.marketing,localhost:8000,127.0.0.1:8000,[::1]:8000,localhost:3006,127.0.0.1:3006,[::1]:3006}"
       GOOGLE_SEO_ACCEPTED_ORIGINS: "${GOOGLE_SEO_ACCEPTED_ORIGINS:-https://google-seo.mcp.propel.marketing}"
+      # When enabling team OAuth, add only https://claude.ai to accepted origins.
+      GOOGLE_SEO_TEAM_OAUTH_ENABLED: "${GOOGLE_SEO_TEAM_OAUTH_ENABLED:-false}"
+      GOOGLE_SEO_GITHUB_APP_FILE: /run/secrets/github-oauth-app.json
+      GOOGLE_SEO_TEAM_CLIENT_FILE: /run/secrets/team-oauth-client.json
+      GOOGLE_SEO_OAUTH_STATE_DIR: /var/lib/google-seo/oauth
       GOOGLE_SEO_CONSUMER_KEYS_FILE: /run/secrets/consumer-keys.json
       GOOGLE_SEO_OAUTH_CLIENT_FILE: /run/secrets/google-seo-oauth-client.json
       GOOGLE_SEO_OAUTH_PROPEL_DMS_FILE: /run/secrets/google-seo-oauth-propel-dms.json
@@ -63,6 +68,14 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # Initialize owner 10001:10001 and mode 0700 before start (operator gate).
+      # Durable hash-only OAuth database and random epoch; never provider tokens.
+      - type: volume
+        source: google-seo-oauth-state
+        target: /var/lib/google-seo/oauth
+        read_only: false
+        volume:
+          nocopy: true
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3); assert r.status==200"]
       interval: 30s
@@ -74,3 +87,7 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+
+volumes:
+  google-seo-oauth-state:
+    name: google-seo-oauth-state
