@@ -241,8 +241,8 @@ def _private_gsc_output(value, credential):
     """
     if credential is None:
         return
-    seen = set()
     lexical_cache = (set(), set())
+    seen = lexical_cache[0]
 
     def scan(item):
         if type(item) is dict:
@@ -258,13 +258,13 @@ def _private_gsc_output(value, credential):
             if len(item) > 2097152:
                 # Preserve complete encoding-origin alignment and all existing
                 # lexical frontier limits, even across a window boundary.
-                origins = r"(?:[A-Za-z0-9+/_=-]|%[0-9a-fA-F]{2}|\\[uU][0-9a-fA-F]{4,8}|&(?:#[xX][0-9a-fA-F]+|#[0-9]+|[A-Za-z]+);){4,}"
+                origins = r"[A-Za-z0-9+/_=%&;#\\-]{4,}"
                 for match in re.finditer(origins, item):
-                    if match.end() - match.start() > 2097152:
-                        raise _failure()
                     # Short origins fit wholly in an overlapping piece. Only
-                    # long origins need a separate alignment-preserving scan.
-                    if match.end() - match.start() > 1048576:
+                    # intermediate origins need a separate complete scan.
+                    # Larger runs still use bounded windows; the scanner tries
+                    # both hex and all four base64 alignments in every window.
+                    if 1048576 < match.end() - match.start() <= 2097152:
                         _private(match[0], credential, _cache=lexical_cache)
                 for start in range(0, len(item), 1048576):
                     _private(item[start:start + 2097152], credential, _cache=lexical_cache)

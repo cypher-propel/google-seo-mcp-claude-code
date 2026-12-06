@@ -9,6 +9,7 @@ Tools are namespaced with prefixes to avoid collisions and aid LLM discovery:
 from __future__ import annotations
 
 from google_seo_mcp.google_accounts.models import GoogleAccountError
+from .google_accounts.clients import google_request_count, gsc_paging_used
 import functools
 import inspect
 import logging
@@ -148,15 +149,21 @@ def _safe_tool_error(exc: Exception) -> str:
             type(typed_args) is tuple
             and len(typed_args) == 1
             and type(typed_args[0]) is str
-            and typed_args[0] == "agency_discovery_incomplete"
+            and typed_args[0] in (
+                "agency_discovery_incomplete", "response_too_large", "site_denied",
+                "deadline_exceeded", "invalid_tool_arguments", "credentials_missing",
+                "credentials_invalid", "credentials_changed",
+            )
         ):
-            return "agency_discovery_incomplete"
+            return typed_args[0]
     if isinstance(exc, ToolPolicyError):
         return "tool_not_allowed"
     if isinstance(exc, ValidationError):
         return "invalid_tool_arguments"
     if (type(exc) is RuntimeError and len(exc.args) == 1
-            and type(exc.args[0]) is str and exc.args[0] in ("agency_discovery_incomplete", 
+            and type(exc.args[0]) is str and exc.args[0] in ("agency_discovery_incomplete",
+        "response_too_large", "site_denied", "deadline_exceeded", "invalid_tool_arguments",
+        "credentials_changed",
         "credentials_missing", "credentials_invalid", "vendor_unavailable",
         "google_client_unavailable", "provider_unavailable",
         "provider_not_configured", "invalid_request", "provider_error",
@@ -177,7 +184,7 @@ def _protect_hosted_result(result, tool_name):
         return result
     from pydantic_core import to_jsonable_python
     from types import SimpleNamespace
-    from .google_accounts.clients import _private
+    from .google_accounts.clients import _private, _private_gsc_output
     from . import serp
 
     def material(*values):
@@ -218,6 +225,13 @@ def _protect_hosted_result(result, tool_name):
         raise RuntimeError('provider_unavailable')
     decoded = to_jsonable_python(result)
 
+    used = gsc_paging_used.get()
+    if used is not None and used[0]:
+        for credentials in sets.values():
+            for credential in credentials:
+                _private_gsc_output(decoded, credential)
+        return result
+
     def scan(value):
         if isinstance(value, str):
             for credentials in sets.values():
@@ -233,6 +247,22 @@ def _protect_hosted_result(result, tool_name):
 
     scan(decoded)
     return result
+
+
+class _GscFuncMetadata(FuncMetadata):
+    """Do not JSON-coerce paging scalars before their strict validation."""
+
+    def pre_parse_json(self, data):
+        return data
+
+
+def _strict_gsc_paging(tool):
+    metadata = tool.fn_metadata
+    tool.fn_metadata = _GscFuncMetadata(
+        arg_model=metadata.arg_model, output_schema=metadata.output_schema,
+        output_model=metadata.output_model, wrap_output=metadata.wrap_output,
+    )
+    return tool
 
 
 class HostedTool(Tool):
@@ -291,6 +321,10 @@ class PolicyToolManager(ToolManager):
         hosted_handler.__signature__ = inspect.signature(fn, eval_str=True)
         hosted_handler.__annotations__ = inspect.get_annotations(fn, eval_str=True)
         tool = HostedTool.from_function(hosted_handler, name=tool_name, **kwargs)
+        if tool_name == "gsc_search_analytics":
+            # Preserve original paging scalars before StrictInt validation; SDK
+            # pre-parsing would turn numeric strings into admitted integers.
+            _strict_gsc_paging(tool)
         self._tools[tool_name] = tool
         return tool
 
@@ -303,6 +337,10 @@ class PolicyToolManager(ToolManager):
 
     async def call_tool(self, name, arguments, context=None, convert_result=False):
         started, outcome = time.monotonic(), "error"
+        code = None
+        count = [0]
+        count_token = google_request_count.set(count)
+        paging_token = gsc_paging_used.set([False])
         safe_name = name if self.policy.is_tool_allowed(name) else "denied"
         try:
             self.policy.enforce_tool_call(name, context)
@@ -316,7 +354,8 @@ class PolicyToolManager(ToolManager):
         except Exception as exc:
             outcome = "denied" if isinstance(exc, ToolPolicyError) else "error"
             # HostedTool already sanitized SDK validation/provider failures.
-            code = str(exc) if type(exc) is ToolError and str(exc) in ("agency_discovery_incomplete", 
+            code = str(exc) if type(exc) is ToolError and str(exc) in ("agency_discovery_incomplete",
+                "response_too_large", "site_denied", "deadline_exceeded", "credentials_changed",
                 "credentials_missing", "credentials_invalid", "vendor_unavailable",
                 "google_client_unavailable", "provider_unavailable", "invalid_tool_arguments",
                 "tool_not_allowed",
@@ -324,6 +363,8 @@ class PolicyToolManager(ToolManager):
             ) else _safe_tool_error(exc)
             raise ToolError(code) from None
         finally:
+            google_request_count.reset(count_token)
+            gsc_paging_used.reset(paging_token)
             consumer = consumer_context.get()
             request_id = request_id_context.get()
             if not isinstance(request_id, str) or re.fullmatch(r"[0-9a-f]{32}", request_id) is None:
@@ -334,6 +375,7 @@ class PolicyToolManager(ToolManager):
                     consumer.consumer_id if isinstance(consumer, AuthenticatedConsumer) else None
                 ),
                 "tool": safe_name, "outcome": outcome,
+                "code": code, "google_requests": count[0],
                 "duration_ms": round((time.monotonic() - started) * 1000, 3),
             })
 
@@ -495,7 +537,10 @@ def _register(fn, *, name: str):
     base_doc = (fn.__doc__ or "").rstrip()
     if not base_doc.endswith(GUARDRAIL_SUFFIX.rstrip()):
         fn.__doc__ = base_doc + GUARDRAIL_SUFFIX
-    return mcp.tool(name=name)(fn)
+    registered = mcp.tool(name=name)(fn)
+    if name == "gsc_search_analytics":
+        _strict_gsc_paging(mcp._tool_manager.get_tool(name))
+    return registered
 
 
 class _BingFuncMetadata(FuncMetadata):

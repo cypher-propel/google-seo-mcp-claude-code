@@ -103,6 +103,11 @@ def test_long_output_admitted_only_by_gsc_scanner():
         clients._private(text, credential)
 
 
+def test_long_single_lexical_origin_is_scanned_not_size_refused():
+    credential = SimpleNamespace(client_secret='synthetic-sensitive-529', refresh_token=None, token=None)
+    clients._private_gsc_output('x' * 2097153, credential)
+
+
 @pytest.mark.parametrize('row_count,cap', [(25000, 25000), (60000, 250000), (250000, 250000)])
 def test_real_executor_assembled_and_native_thread_context(wire, row_count, cap):
     w, loader, registry, discovery, router = wire

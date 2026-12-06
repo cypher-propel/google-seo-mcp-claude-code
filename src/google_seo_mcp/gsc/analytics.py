@@ -98,6 +98,8 @@ def query_search_analytics(
             batch_size = max(500, requested // 2)
             continue
         except HttpError as e:
+            if e.resp is not None and e.resp.status in (403, 404):
+                raise GoogleAccountError("site_denied") from None
             raise _humanize_error(e, site_url) from None
         if not isinstance(resp, Mapping):
             raise GoogleAccountError("agency_discovery_incomplete")
