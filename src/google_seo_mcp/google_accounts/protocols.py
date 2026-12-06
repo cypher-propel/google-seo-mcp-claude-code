@@ -45,6 +45,10 @@ class IGooglePropertyDiscovery(Protocol):
 class GooglePropertyExecutor(Protocol):
     def execute(self, operation: GoogleSdkOperation[T]) -> T: ...
 
+    def execute_gsc_paging(
+        self, operation: GoogleSdkOperation[T], *, max_rows: int = 25000,
+    ) -> T: ...
+
 
 class IGooglePropertyRouter(Protocol):
     def for_gsc(self, site_url: str, deadline: GoogleRequestDeadline) -> GooglePropertyExecutor: ...
