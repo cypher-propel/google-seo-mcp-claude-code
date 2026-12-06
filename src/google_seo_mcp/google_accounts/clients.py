@@ -318,6 +318,11 @@ class _Session(requests.Session):
             self._credentials.apply(request.headers)
         timeout = self._gate()
         kwargs.update(timeout=timeout, allow_redirects=False, stream=True, proxies={})
+        from ..consumer_auth import google_request_count
+
+        counter = google_request_count.get()
+        if counter is not None:
+            counter[0] += 1
         response = super().send(request, **kwargs)
         primary = None
         try:

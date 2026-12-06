@@ -34,7 +34,7 @@ from .bing import auth as bing_auth
 from .bing import tools as bing_tools
 from .consumer_auth import (
     AuthenticatedConsumer, _HOSTED_AUDIT_MARKER, _audit_tool_names, _hosted_audit_message,
-    consumer_context, emit_hosted_audit, request_id_context,
+    consumer_context, emit_hosted_audit, request_id_context, google_request_count,
 )
 from .runtime_config import (
     ProductionRuntimeConfig,
@@ -303,6 +303,9 @@ class PolicyToolManager(ToolManager):
 
     async def call_tool(self, name, arguments, context=None, convert_result=False):
         started, outcome = time.monotonic(), "error"
+        code = None
+        counter = [0]
+        counter_token = google_request_count.set(counter)
         safe_name = name if self.policy.is_tool_allowed(name) else "denied"
         try:
             self.policy.enforce_tool_call(name, context)
@@ -334,8 +337,10 @@ class PolicyToolManager(ToolManager):
                     consumer.consumer_id if isinstance(consumer, AuthenticatedConsumer) else None
                 ),
                 "tool": safe_name, "outcome": outcome,
+                "code": code, "google_requests": counter[0],
                 "duration_ms": round((time.monotonic() - started) * 1000, 3),
             })
+            google_request_count.reset(counter_token)
 
 
 class ProductionFastMCP(FastMCP):
