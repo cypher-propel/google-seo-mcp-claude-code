@@ -121,11 +121,10 @@ def _credentials(path: Path) -> dict[str, str]:
 
 
 def _error(error="invalid_request", status=400):
-    return JSONResponse(
-        {"error": error},
-        status_code=status,
-        headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
-    )
+    headers = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+    if status == 401:
+        headers["WWW-Authenticate"] = 'Basic realm="oauth"'
+    return JSONResponse({"error": error}, status_code=status, headers=headers)
 
 
 class _Authenticator:
