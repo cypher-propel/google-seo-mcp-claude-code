@@ -90,4 +90,4 @@ services:
 
 volumes:
   google-seo-oauth-state:
-    name: google-seo-oauth-state
+    name: "${GOOGLE_SEO_OAUTH_VOLUME_NAME:-google-seo-oauth-state}"

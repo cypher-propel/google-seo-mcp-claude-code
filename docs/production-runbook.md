@@ -112,6 +112,9 @@ with the existing protected parent directory). The runtime reads paths only.
    material in that volume across recreates. Treat both as protected security
    state; do not copy contents to logs or Git. No GitHub tokens are stored there.
    Candidate fixtures must use separate state, never production's live volume.
+   Set the Compose-only `GOOGLE_SEO_OAUTH_VOLUME_NAME` to a distinct candidate
+   volume name; its production default is `google-seo-oauth-state`. Do not point
+   candidate and production at the same volume, even with different project names.
 5. Set the enable flag to `true` only when ready. Add only the exact origin
    `https://claude.ai` to the existing `GOOGLE_SEO_ACCEPTED_ORIGINS` list as shown in
    the env template. Preserve Host/Origin validation and existing approved origins;
