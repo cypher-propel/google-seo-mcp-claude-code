@@ -267,7 +267,12 @@ def _private_gsc_output(value, credential):
                     if 1048576 < match.end() - match.start() <= 2097152:
                         _private(match[0], credential, _cache=lexical_cache)
                 for start in range(0, len(item), 1048576):
-                    _private(item[start:start + 2097152], credential, _cache=lexical_cache)
+                    piece = item[start:start + 2097152]
+                    _private(piece, credential, _cache=lexical_cache)
+                    # A clipped base64 origin can have an undecodable one-char
+                    # tail at its correct start alignment. One shorter piece
+                    # supplies a valid tail without raising the scanner bound.
+                    _private(piece[:-1], credential, _cache=lexical_cache)
             else:
                 _private(item, credential, _cache=lexical_cache)
             if len(seen) < 4096 and len(item) <= 4096:

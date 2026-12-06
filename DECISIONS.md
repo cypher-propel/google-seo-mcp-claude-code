@@ -10,6 +10,14 @@ The router exposes a distinct paging method, but delegates through the existing 
 
 Initial real hosted integration exceeded the unchanged deadline because identical lexical origins were repeatedly decoded. Options considered: cache completed identical checks; use compact cap-test rows while independently testing long output; or report large-cap acceptance blocked. Selected: bounded request-local/credential-local completed-check caching and compact cap fixtures, retaining distinct hosted >2 MiB and encoded boundary-reflection tests. No persistent caches or changed scanner rejection thresholds. Coordinator reviews this choice with the branch.
 
+## Verification corrections, without weaker controls
+
+The first complete run exposed 28 executable-fixture failures on `/tmp` mounted `noexec`, three stale audit-field assertions, and two registration-compatibility assertions. Use an executable task-owned `--basetemp` under `work/`; do not change executable admission or install Docker/audit tools. Extend the remaining audit-field census explicitly. Inspection of the pinned MCP SDK showed its pre-parser retains scalar JSON strings, so `StrictInt` already enforces the paging contract; remove the unnecessary metadata override and preserve incumbent list pre-parsing. The original registration tests pass unchanged. All 198 focused correction/hosted checks pass before the final complete rerun.
+
+## Encoded-origin alignment
+
+The final scan review reproduced an encoded-origin boundary escape: a base64 origin longer than one piece could have an invalid one-character tail at the correct decoding alignment. The red test missed its planted synthetic credential. Scan each bounded piece both whole and one character shorter; all ten long-output/alignment cases then pass, without changing individual-response limits or decoder budgets. The safe single-long-origin case still succeeds. This is an FR-11 credential-detection defect fixed in scope, not a new requirement.
+
 ## Public source and work isolation
 
 No raw PRD is committed because it contains real client identifiers, forbidden in this public repository. The approved local PRD remains the contract; this redacted record gives takeover context. No new runtime dependency is introduced. The P3 working tree remains outside P2's write scope. Coordinator owns merge overlap, PR creation/review, and subsequent staging.

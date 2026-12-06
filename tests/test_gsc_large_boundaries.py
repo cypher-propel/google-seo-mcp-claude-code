@@ -108,6 +108,19 @@ def test_long_single_lexical_origin_is_scanned_not_size_refused():
     clients._private_gsc_output('x' * 2097153, credential)
 
 
+def test_large_base64_origin_retains_truncated_piece_alignment():
+    secret = 'synthetic-sensitive-credential-529'
+    credential = SimpleNamespace(client_secret=secret, refresh_token=None, token=None)
+    padding = 1048577
+    encoded = base64.b64encode((' ' * padding + secret + ' ' * 3145728).encode()).decode()
+    assert base64.b64encode(secret.encode()).decode().rstrip('=') not in encoded
+    # Three characters before the origin make the first full piece end with
+    # an invalid one-character base64 tail. The credential is not in the last
+    # piece; the scanner must still decode its earlier bounded piece.
+    with pytest.raises(GoogleAccountError, match='agency_discovery_incomplete'):
+        clients._private_gsc_output('!!!' + encoded, credential)
+
+
 @pytest.mark.parametrize('row_count,cap', [(25000, 25000), (60000, 250000), (250000, 250000)])
 def test_real_executor_assembled_and_native_thread_context(wire, row_count, cap):
     w, loader, registry, discovery, router = wire
