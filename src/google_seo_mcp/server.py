@@ -249,22 +249,6 @@ def _protect_hosted_result(result, tool_name):
     return result
 
 
-class _GscFuncMetadata(FuncMetadata):
-    """Do not JSON-coerce paging scalars before their strict validation."""
-
-    def pre_parse_json(self, data):
-        return data
-
-
-def _strict_gsc_paging(tool):
-    metadata = tool.fn_metadata
-    tool.fn_metadata = _GscFuncMetadata(
-        arg_model=metadata.arg_model, output_schema=metadata.output_schema,
-        output_model=metadata.output_model, wrap_output=metadata.wrap_output,
-    )
-    return tool
-
-
 class HostedTool(Tool):
     """Own validation, execution and serialization before SDK error rendering."""
 
@@ -321,10 +305,6 @@ class PolicyToolManager(ToolManager):
         hosted_handler.__signature__ = inspect.signature(fn, eval_str=True)
         hosted_handler.__annotations__ = inspect.get_annotations(fn, eval_str=True)
         tool = HostedTool.from_function(hosted_handler, name=tool_name, **kwargs)
-        if tool_name == "gsc_search_analytics":
-            # Preserve original paging scalars before StrictInt validation; SDK
-            # pre-parsing would turn numeric strings into admitted integers.
-            _strict_gsc_paging(tool)
         self._tools[tool_name] = tool
         return tool
 
@@ -537,10 +517,7 @@ def _register(fn, *, name: str):
     base_doc = (fn.__doc__ or "").rstrip()
     if not base_doc.endswith(GUARDRAIL_SUFFIX.rstrip()):
         fn.__doc__ = base_doc + GUARDRAIL_SUFFIX
-    registered = mcp.tool(name=name)(fn)
-    if name == "gsc_search_analytics":
-        _strict_gsc_paging(mcp._tool_manager.get_tool(name))
-    return registered
+    return mcp.tool(name=name)(fn)
 
 
 class _BingFuncMetadata(FuncMetadata):
