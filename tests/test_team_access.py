@@ -5,6 +5,7 @@ import base64
 import hashlib
 import io
 import json
+import logging
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
@@ -34,6 +35,11 @@ CHALLENGE = (
 
 @pytest.fixture
 def composition(tmp_path, monkeypatch):
+    # A hosted service starts in a fresh process. Other unit suites leave a
+    # process-wide hosted logging composition behind; reset that fixture state.
+    server._restore_legacy_logging()
+    previous_disable = logging.root.manager.disable
+    logging.disable(logging.NOTSET)
     for filename, value in (
         ("github.json", {"client_id": "invented-app", "client_secret": "invented-upstream-secret"}),
         (
@@ -104,6 +110,7 @@ def composition(tmp_path, monkeypatch):
         yield app, calls, config, registry
     finally:
         server._restore_legacy_logging()
+        logging.disable(previous_disable)
 
 
 def sign_in(client):
