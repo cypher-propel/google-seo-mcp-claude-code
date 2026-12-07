@@ -1,5 +1,18 @@
 # Integration status
 
+## P7 — sign-in correction in progress
+
+Readiness PASS: approved PRD-v5 FR-7 / AC-7.2 and AC-7.7, Direct,
+Production internal service. Coordinator dispatch authorizes only isolated candidate
+work; no production change or live GitHub OAuth. Base bb79dd6, branch
+feat/oauth-allowlist-dcr, four-hour budget. This session is the started signal.
+
+Plan: (1) reproduce registration refusal; implement SDK DCR plus callback allowlist
+(AC-7.1/7.2), (2) offline fake-GitHub positive/negative and full regression suite,
+(3) push and build exact-head candidate on propel-mcp; recreate p4-cand-new only,
+(4) read back candidate metadata/DCR/challenge/bearer and write release delta.
+AC-7.7 remains the CEO's post-promotion desktop check, not builder acceptance.
+
 ## P4b — staging gaps PASS; promotion custody handoff unresolved
 
 The approved before/after comparison returns 2,099 identical ordered rows.

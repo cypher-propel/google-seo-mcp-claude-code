@@ -34,12 +34,13 @@ CHALLENGE = (
 
 
 @pytest.fixture
-def composition(tmp_path, monkeypatch):
+def composition(tmp_path, monkeypatch, request):
     # A hosted service starts in a fresh process. Other unit suites leave a
     # process-wide hosted logging composition behind; reset that fixture state.
     server._restore_legacy_logging()
     previous_disable = logging.root.manager.disable
     logging.disable(logging.NOTSET)
+    allowed_logins = getattr(request, "param", " Invented-Person,INVENTED-SECOND ")
     for filename, value in (
         ("github.json", {"client_id": "invented-app", "client_secret": "invented-upstream-secret"}),
         (
@@ -63,6 +64,8 @@ def composition(tmp_path, monkeypatch):
             "GOOGLE_SEO_OAUTH_CLIENT_FILE": str(tmp_path / "absent-google-client.json"),
             "GOOGLE_SEO_OAUTH_PROPEL_DMS_FILE": str(tmp_path / "absent-google-a.json"),
             "GOOGLE_SEO_OAUTH_ADDOURTEAM99_FILE": str(tmp_path / "absent-google-b.json"),
+            **({"GOOGLE_SEO_GITHUB_ALLOWED_LOGINS": allowed_logins}
+               if allowed_logins is not None else {}),
         },
     )
     registry = ConsumerKeyRegistry.model_validate(
@@ -168,9 +171,9 @@ def test_ac_7_1_public_discovery_challenge_and_guarded_routes(composition):
         assert resource.json()["resource"] == BASE + "/mcp"
         metadata = client.get("/.well-known/oauth-authorization-server")
         assert metadata.status_code == 200
-        assert "registration_endpoint" not in metadata.json()
+        assert metadata.json()["registration_endpoint"] == BASE + "/register"
         assert metadata.json()["code_challenge_methods_supported"] == ["S256"]
-        assert "none" not in metadata.json()["token_endpoint_auth_methods_supported"]
+        assert "none" in metadata.json()["token_endpoint_auth_methods_supported"]
         response = client.post("/mcp")
         assert response.status_code == 401
         assert response.headers["www-authenticate"] == (

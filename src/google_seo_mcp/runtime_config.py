@@ -67,6 +67,7 @@ class ProductionRuntimeConfig(BaseModel):
     accepted_origins: tuple[str, ...] = ()
     consumer_keys_file: Path | None = Field(default=None, repr=False)
     team_oauth_enabled: bool = Field(default=False, strict=True)
+    github_allowed_logins: tuple[str, ...] = Field(default=(), repr=False)
     github_app_file: Path = Field(default=Path("/run/secrets/github-oauth-app.json"), repr=False)
     team_client_file: Path = Field(default=Path("/run/secrets/team-oauth-client.json"), repr=False)
     oauth_state_dir: Path = Field(default=Path("/var/lib/google-seo/oauth"), repr=False)
@@ -137,6 +138,16 @@ class ProductionRuntimeConfig(BaseModel):
         ):
             raise ValueError("invalid approved binding")
         return value
+
+    @field_validator("github_allowed_logins")
+    @classmethod
+    def validate_github_logins(cls, values: tuple[str, ...]) -> tuple[str, ...]:
+        if len(values) > 1024 or any(
+            re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", value) is None
+            for value in values
+        ):
+            raise ValueError("invalid GitHub allowlist")
+        return tuple(dict.fromkeys(value.lower() for value in values))
 
     @field_validator("host")
     @classmethod
@@ -257,6 +268,10 @@ def load_runtime_config(
             or ("/run/secrets/consumer-keys.json" if profile == "production" else None),
             "github_app_file": environment.get(
                 "GOOGLE_SEO_GITHUB_APP_FILE", "/run/secrets/github-oauth-app.json"
+            ),
+            "github_allowed_logins": tuple(
+                part.strip() for part in environment.get("GOOGLE_SEO_GITHUB_ALLOWED_LOGINS", "").split(",")
+                if part.strip()
             ),
             "team_client_file": environment.get(
                 "GOOGLE_SEO_TEAM_CLIENT_FILE", "/run/secrets/team-oauth-client.json"

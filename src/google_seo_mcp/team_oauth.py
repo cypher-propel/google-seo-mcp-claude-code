@@ -1,4 +1,4 @@
-"""Single-client durable OAuth bridge; GitHub credentials never become MCP tokens.
+"""Allowlisted durable OAuth bridge; GitHub credentials never become MCP tokens.
 
 Use ``TeamOAuthProvider.from_config(config)`` then mount ``provider.routes`` before
 MCP routes, and use ``await provider.load_access_token(bearer)`` for verification.
@@ -25,6 +25,8 @@ from urllib.parse import parse_qs, unquote_plus, urlencode, urlsplit
 
 import httpx
 from mcp.server.auth.handlers.authorize import AuthorizationHandler
+from mcp.server.auth.handlers.metadata import MetadataHandler
+from mcp.server.auth.handlers.register import RegistrationHandler
 from mcp.server.auth.handlers.token import TokenHandler
 from mcp.server.auth.middleware.client_auth import AuthenticationError
 from mcp.server.auth.provider import (
@@ -60,6 +62,9 @@ MAX_ROWS = 10000
 MAX_RESPONSE_BYTES = 65536
 MAX_REQUEST_BYTES = 16384
 MAX_SECRET_FILE_BYTES = 16384
+MAX_CLIENTS = 1024
+MAX_CLIENT_BYTES = 4096
+CLIENT_TTL = 90 * 24 * 3600
 HTTP_TIMEOUT = 10.0
 COOKIE = "__Host-google-seo-oauth"
 _binding: contextvars.ContextVar[str] = contextvars.ContextVar("oauth_browser_binding", default="")
@@ -71,6 +76,7 @@ class TeamOAuthConfig:
     github_app_file: Path
     client_file: Path
     state_dir: Path
+    github_allowed_logins: tuple[str, ...] = ()
 
 
 def _unique(pairs):
@@ -152,9 +158,14 @@ class _Authenticator:
         else:
             cid, secret = form.get("client_id"), form.get("client_secret")
         client = await self.provider.get_client(cid)
-        if (
-            not client
-            or not isinstance(secret, str)
+        if not client:
+            raise AuthenticationError("Invalid client authentication")
+        if client.token_endpoint_auth_method == "none":
+            if auth or "client_secret" in form:
+                raise AuthenticationError("Invalid client authentication")
+        elif (
+            not isinstance(secret, str)
+            or not client.client_secret
             or not hmac.compare_digest(secret.encode(), client.client_secret.encode())
         ):
             raise AuthenticationError("Invalid client authentication")
@@ -166,7 +177,8 @@ class _Authenticator:
 class TeamOAuthProvider:
     """Implements the SDK OAuthAuthorizationServerProvider protocol (structurally)."""
 
-    def __init__(self, public_base_url, github_app_file, client_file, state_dir, transport=None):
+    def __init__(self, public_base_url, github_app_file, client_file, state_dir, transport=None,
+                 *, github_allowed_logins=()):
         parsed = urlsplit(public_base_url)
         if (
             parsed.scheme != "https"
@@ -183,6 +195,7 @@ class TeamOAuthProvider:
         self.github = _credentials(Path(github_app_file))
         self.credentials = _credentials(Path(client_file))
         self.transport = transport
+        self.allowed_logins = frozenset(login.lower() for login in github_allowed_logins)
         directory = Path(state_dir)
         if directory == Path("/run/secrets") or Path("/run/secrets") in directory.parents:
             raise ValueError("Invalid OAuth state path")
@@ -208,7 +221,10 @@ class TeamOAuthProvider:
         if len(key) != 32:
             raise ValueError("Invalid OAuth epoch key")
         # Include issuer and upstream credentials: no cross-deployment or credential reuse.
-        material = json.dumps([self.public_base_url, self.credentials, self.github], sort_keys=True)
+        material = json.dumps(
+            [self.public_base_url, self.credentials, self.github, sorted(self.allowed_logins)],
+            sort_keys=True,
+        )
         self.epoch = hmac.new(key, material.encode(), hashlib.sha256).hexdigest()
         try:
             fd = os.open(self.db_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
@@ -232,12 +248,14 @@ class TeamOAuthProvider:
             response_types=["code"],
         )
         registration = ClientRegistrationOptions(
-            enabled=False, valid_scopes=["mcp"], default_scopes=["mcp"]
+            enabled=True, valid_scopes=["mcp"], default_scopes=["mcp"]
         )
+        self.registration = registration
         revocation = RevocationOptions(enabled=False)
         self.metadata = build_metadata(
             AnyHttpUrl(self.public_base_url), None, registration, revocation
         )
+        self.metadata.token_endpoint_auth_methods_supported.append("none")
         self.routes = create_auth_routes(
             self,
             AnyHttpUrl(self.public_base_url),
@@ -245,8 +263,12 @@ class TeamOAuthProvider:
             revocation_options=revocation,
         )
         # Preserve SDK metadata/route creation; adapt only its incomplete boundary handling.
-        self.routes = [r for r in self.routes if r.path not in ("/authorize", "/token")]
+        self.routes = [r for r in self.routes if r.path not in (
+            "/authorize", "/token", "/register", "/.well-known/oauth-authorization-server"
+        )]
         self.routes += [
+            Route("/.well-known/oauth-authorization-server",
+                  MetadataHandler(self.metadata).handle, methods=["GET"]),
             Route("/authorize", self._authorize_http, methods=["GET", "POST"]),
             Route("/token", self._token_http, methods=["POST"]),
             Route("/auth/callback", self._callback, methods=["GET"]),
@@ -264,6 +286,7 @@ class TeamOAuthProvider:
             config.client_file,
             config.state_dir,
             transport=transport,
+            github_allowed_logins=config.github_allowed_logins,
         )
 
     def _db(self):
@@ -307,14 +330,42 @@ class TeamOAuthProvider:
         return (json.loads(row[0]), row[1]) if row else None
 
     async def get_client(self, client_id):
-        return self.client if client_id == self.client.client_id else None
+        if not isinstance(client_id, str) or not 0 < len(client_id) <= 4096:
+            return None
+        if client_id == self.client.client_id:
+            return self.client
+        with self._db() as db:
+            saved = self._get(db, "client", client_id)
+        return OAuthClientInformationFull(client_id=client_id, **saved[0]) if saved else None
 
     async def register_client(self, client_info):
-        raise RegistrationError("invalid_client_metadata", "Registration is disabled")
+        if (
+            [str(uri) for uri in client_info.redirect_uris] != [REDIRECT_URI]
+            or client_info.token_endpoint_auth_method != "none"
+            or client_info.client_secret is not None
+            or set(client_info.grant_types) != {"authorization_code", "refresh_token"}
+            or client_info.response_types != ["code"]
+            or client_info.scope != "mcp"
+        ):
+            raise RegistrationError("invalid_client_metadata", "Invalid client metadata")
+        payload = client_info.model_dump(mode="json", exclude={"client_id", "client_secret"})
+        if len(json.dumps(payload).encode()) > MAX_CLIENT_BYTES:
+            raise RegistrationError("invalid_client_metadata", "Client metadata too large")
+        try:
+            with self._db() as db:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute("DELETE FROM records WHERE expires<=? OR epoch!=?",
+                           (time.time(), self.epoch))
+                count = db.execute("SELECT COUNT(*) FROM records WHERE kind='client'").fetchone()[0]
+                if count >= MAX_CLIENTS:
+                    raise TokenError("invalid_grant", "OAuth storage unavailable")
+                self._put(db, "client", client_info.client_id, CLIENT_TTL, payload)
+        except (sqlite3.Error, TokenError):
+            raise RegistrationError("invalid_client_metadata", "OAuth storage unavailable") from None
 
     async def authorize(self, client, params: AuthorizationParams):
         if (
-            client.client_id != self.client.client_id
+            await self.get_client(client.client_id) is None
             or str(params.redirect_uri) != REDIRECT_URI
             or params.resource != self.resource
             or params.scopes not in (None, [], ["mcp"])
@@ -324,6 +375,7 @@ class TeamOAuthProvider:
         state = secrets.token_urlsafe(32)
         payload = params.model_dump(mode="json")
         payload["scopes"] = ["mcp"]
+        payload["client_id"] = client.client_id
         payload["binding"] = self._digest(_binding.get())
         try:
             with self._db() as db:
@@ -496,8 +548,9 @@ class TeamOAuthProvider:
                 or user["id"] <= 0
                 or type(login) is not str
                 or re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", login) is None
+                or login.lower() not in self.allowed_logins
             ):
-                raise ValueError
+                return _error("access_denied", 401)
             subject = "github:" + login.lower()
             payload = saved[0]
             payload.pop("binding")
@@ -519,25 +572,39 @@ class TeamOAuthProvider:
             return _error("access_denied")
 
     async def _register_http(self, request):
-        return _error("unauthorized_client")
+        try:
+            body = bytearray()
+            async for chunk in request.stream():
+                body.extend(chunk)
+                if len(body) > MAX_REQUEST_BYTES:
+                    return _error("invalid_client_metadata")
+            metadata = json.loads(body, object_pairs_hook=_unique)
+            if not isinstance(metadata, dict) or metadata.get("redirect_uris") != [REDIRECT_URI]:
+                return _error("invalid_redirect_uri")
+            # Claude DCR is public. Never issue a secret or downgrade the team client.
+            metadata.setdefault("token_endpoint_auth_method", "none")
+            request._json = metadata
+            response = await RegistrationHandler(self, self.registration).handle(request)
+            response.headers["Cache-Control"] = "no-store"
+            return response
+        except Exception:
+            return _error("invalid_client_metadata")
 
     async def load_authorization_code(self, client, authorization_code):
-        if client.client_id != self.client.client_id:
-            return None
         with self._db() as db:
             saved = self._get(db, "code", authorization_code)
-        if not saved:
+        if not saved or saved[0]["client_id"] != client.client_id:
             return None
         payload, expiry = saved
         payload.pop("state", None)
         return AuthorizationCode(
-            code=authorization_code, client_id=client.client_id, expires_at=expiry, **payload
+            code=authorization_code, expires_at=expiry, **payload
         )
 
     def _issue(self, db, payload, scopes):
         access, refresh = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         values = {
-            "client_id": self.client.client_id,
+            "client_id": payload["client_id"],
             "scopes": scopes,
             "resource": self.resource,
             "subject": payload["subject"],
@@ -556,18 +623,16 @@ class TeamOAuthProvider:
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             saved = self._get(db, "code", authorization_code.code, consume=True)
-            if not saved or client.client_id != self.client.client_id:
+            if not saved or saved[0]["client_id"] != client.client_id:
                 raise TokenError("invalid_grant", "Invalid authorization code")
             return self._issue(db, saved[0], ["mcp"])
 
     async def load_refresh_token(self, client, refresh_token):
-        if client.client_id != self.client.client_id:
-            return None
         with self._db() as db:
             saved = self._get(db, "refresh", refresh_token)
         return (
             RefreshToken(token=refresh_token, expires_at=int(saved[1]), **saved[0])
-            if saved
+            if saved and saved[0]["client_id"] == client.client_id
             else None
         )
 
@@ -577,7 +642,7 @@ class TeamOAuthProvider:
             saved = self._get(db, "refresh", refresh_token.token, consume=True)
             if (
                 not saved
-                or client.client_id != self.client.client_id
+                or saved[0]["client_id"] != client.client_id
                 or any(s != "mcp" for s in scopes)
             ):
                 raise TokenError("invalid_grant", "Invalid refresh token")
