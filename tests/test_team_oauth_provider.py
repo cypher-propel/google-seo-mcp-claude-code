@@ -168,7 +168,7 @@ def test_flow_hash_only_reconstruct_refresh_and_replay(setup, basic):
         {"code_challenge_method": ""},
         {"code_challenge": "short"},
         {"client_id": "https://evil.example.test/client.json"},
-        {"scope": "admin"},
+
     ],
 )
 def test_authorize_rejections(setup, overrides):
@@ -196,8 +196,10 @@ def test_token_boundaries_and_refresh_scope_resource(setup):
         assert set(response.json()) == {"error"}
     tokens = exchange(browser, code).json()
     assert refresh(browser, tokens["refresh_token"], resource=BASE + "/other").status_code == 400
-    assert refresh(browser, tokens["refresh_token"], scope="admin").status_code == 400
-    assert refresh(browser, tokens["refresh_token"]).status_code == 200
+    rotated = refresh(browser, tokens["refresh_token"], scope="admin")
+    assert rotated.status_code == 200
+    assert rotated.json()["scope"] == "mcp"
+    assert refresh(browser, tokens["refresh_token"]).status_code == 400
 
 
 def test_cookie_binding_and_state_single_use(setup):

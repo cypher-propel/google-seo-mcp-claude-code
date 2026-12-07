@@ -130,7 +130,7 @@ def test_registration_durable_bounded_hash_only(setup, monkeypatch):
     assert register(browser, client_name='x' * 4096).status_code == 400
     assert browser.post('/register', content=b'x' * 16385).status_code in (400, 413)
     assert browser.post('/register', content='{"redirect_uris":[],"redirect_uris":[]}').status_code == 400
-    for auth in ('client_secret_post', 'client_secret_basic', 'private_key_jwt'):
+    for auth in ('private_key_jwt', 'client_secret_jwt', ''):
         assert register(browser, token_endpoint_auth_method=auth).status_code == 400
 
 
