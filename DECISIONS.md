@@ -1,5 +1,51 @@
 # Decisions — integration
 
+## P7 — approved gate correction (supersedes P3's shared-client-only gate)
+
+Apply CEO decision record_14e4fa819f8e447b / PRD-v5 FR-7: automatic
+registration and a configured GitHub login allowlist on every callback, including
+the pre-registered team client. Missing/empty configuration refuses everyone.
+The unredacted local PRD contains real identifiers and is not copied to this public
+repository; public source, tests and guidance contain invented identities only.
+
+Use pinned MCP SDK RegistrationHandler, with a bounded JSON/duplicate-key/exact
+redirect adapter. Select public DCR clients (token_endpoint_auth_method=none), not
+SDK's confidential default: Anthropic's connector authentication documentation
+explicitly says DCR registers Claude as a public client. Default omitted method to
+none and refuse other methods for DCR. Advertise none in SDK metadata alongside
+existing confidential Basic/Post. The team client always requires its secret;
+public registration cannot downgrade it. S256 PKCE, exact resource binding,
+single-use codes, short access lifetime and refresh rotation remain unchanged.
+Sources: https://claude.com/docs/connectors/building/authentication and
+https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization .
+
+Persist registrations in the existing private hash-indexed SQLite store (no client
+secret issued): 1,024 clients, <=4,096 encoded metadata bytes each, 90-day lifetime.
+These allow generous light-team reconnections while bounding unauthenticated
+registration storage. Expired clients must register again; new requests reclaim
+expired/old-epoch rows. The existing 10,000-record/64-MiB global ceilings remain.
+Client IDs bind every state/code/token/refresh path; no cross-client exchange.
+
+Bind the normalized allowlist into the existing epoch. A change invalidates old
+OAuth grants and registrations, including pre-P7 grants, rather than letting an
+account removed from the list continue via old tokens. Bearer keys are unaffected.
+This is the fail-closed migration; the CEO reconnects the desktop connector after
+promotion. Case/order-only equivalent lists keep the same epoch.
+
+Reuse the accepted source-suite interpreter and locked runtime dependencies;
+no new third-party code, dependency or image build input. Review is scoped to the
+changed auth/config/registration execution paths, not a fresh whole-repo security
+scan. Stage only p4-cand-new with candidate-owned custody and state; leave production,
+p4-cand-old, their images and all agent/gateway profiles unchanged.
+
+P7 review/verification correction: retain the existing 4,096-character team-client
+ID admission limit (a first draft incorrectly capped lookup at 256). The new
+regression pins compatibility. The first full run found only the exact runtime
+field census missing github_allowed_logins; extend that explicit expected set,
+not the validator or the test's strict equality. The final full suite passes
+5,089 cases with one intentional installed-runtime skip; that exact identity
+passes separately. Installed-wheel OAuth/paging subset passes 103 cases.
+
 ## P4b — Coordinator disposition and documentation boundary
 
 Apply `record_559b8b10b7354169`: use the explicitly approved domain selector for

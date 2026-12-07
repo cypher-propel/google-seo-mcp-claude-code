@@ -72,12 +72,15 @@ PageSpeed and SERP provider contracts remain unchanged.
 
 Keep `GOOGLE_SEO_TEAM_OAUTH_ENABLED=false` (the source/runtime default) until the
 operator completes custody and state setup and has approval to enable it. Existing
-personal/agent bearer keys remain supported. Team sign-in uses two distinct pairs:
+personal/agent bearer keys remain supported. Claude connects through automatic
+dynamic client registration (DCR) as a public OAuth client. Every GitHub sign-in
+must pass the configured login allowlist; registration alone grants no access.
+Keep the upstream App and retained pre-registered confidential client separate:
 
 | Setting | Fixed container path | Custody and purpose |
 | --- | --- | --- |
 | `GOOGLE_SEO_GITHUB_APP_FILE` | `/run/secrets/github-oauth-app.json` | Upstream GitHub OAuth App credentials; server only, never given to Claude or team members. |
-| `GOOGLE_SEO_TEAM_CLIENT_FILE` | `/run/secrets/team-oauth-client.json` | Downstream pre-registered confidential MCP client; CEO supplies this shared pair through approved custody to Claude's OAuth-client settings. |
+| `GOOGLE_SEO_TEAM_CLIENT_FILE` | `/run/secrets/team-oauth-client.json` | Retained downstream pre-registered confidential MCP client; not required in Claude's automatic DCR settings and never downgraded to public authentication. |
 | `GOOGLE_SEO_OAUTH_STATE_DIR` | `/var/lib/google-seo/oauth` | Writable named-volume state, not a secret-directory override. |
 
 Each credential document is a strict JSON object with exactly `client_id` and
@@ -118,8 +121,9 @@ injector, borrow another identity or fetch values to test access.
 1. Have the CEO create the GitHub OAuth App with the exact **upstream** callback
    `https://google-seo.mcp.propel.marketing/auth/callback`. This is not Claude's
    callback. Keep the App pair server-side.
-2. Have the operator provision the separate shared confidential team-client pair.
-   Register exactly the **downstream** redirect
+2. Retain the separate pre-registered confidential team-client pair through approved
+   custody. Use automatic DCR for Claude; do not enter that shared pair as a
+   prerequisite for connecting. Permit only the **downstream** redirect
    `https://claude.ai/api/mcp/auth_callback` for both Claude.ai and Claude Desktop.
    No wildcards, desktop origins or Claude Code loopback redirects are needed.
 3. Initialize the named volume `google-seo-oauth-state` **before service start**:
@@ -136,7 +140,14 @@ injector, borrow another identity or fetch values to test access.
    Set the Compose-only `GOOGLE_SEO_OAUTH_VOLUME_NAME` to a distinct candidate
    volume name; its production default is `google-seo-oauth-state`. Do not point
    candidate and production at the same volume, even with different project names.
-5. Set the enable flag to `true` only when ready. Add only the exact origin
+5. Set `GOOGLE_SEO_GITHUB_ALLOWED_LOGINS` in the protected operator `deploy.env`
+   to a comma-separated list of approved GitHub logins. Matching is
+   case-insensitive and exact, not a prefix, wildcard, organization or domain
+   match. A missing or empty list refuses all GitHub sign-ins. Check the verified
+   GitHub login against this list on every sign-in, including repeat sign-ins;
+   neither DCR nor possession of the retained confidential client secret bypasses
+   this gate. Keep actual login values outside Git and qualification copy.
+   Set the enable flag to `true` only when ready. Add only the exact origin
    `https://claude.ai` to the existing `GOOGLE_SEO_ACCEPTED_ORIGINS` list as shown in
    the env template. Preserve Host/Origin validation and existing approved origins;
    do not infer a GitHub origin from the upstream redirect. Verify actual edge
@@ -144,24 +155,29 @@ injector, borrow another identity or fetch values to test access.
 6. Confirm public, bounded Host/Origin-checked routes when enabled:
    `GET /.well-known/oauth-authorization-server`,
    `GET /.well-known/oauth-protected-resource/mcp`, `GET`/`POST /authorize`,
-   `GET /auth/callback` and `POST /token`. `POST /register` rejects registration.
-   Metadata has no `registration_endpoint`; open dynamic client registration
-   (DCR) and public-client admission remain off. MCP methods still authenticate.
+   `GET /auth/callback`, `POST /token` and `POST /register`. Authorization-server
+   metadata advertises `registration_endpoint`. Use the SDK registration handler,
+   with the sole allowed redirect `https://claude.ai/api/mcp/auth_callback`.
+   Claude DCR registers public clients with `token_endpoint_auth_method=none`;
+   no client secret is required for these clients. MCP methods still authenticate.
 7. Verify S256 PKCE, the exact downstream redirect and resource
-   `https://google-seo.mcp.propel.marketing/mcp`. Token exchange requires the shared
-   confidential secret using `client_secret_basic` or `client_secret_post`; a blank
-   secret, wrong secret or unknown client must fail. Any GitHub login may complete
-   sign-in with the shared-client gate; there is no named-user allowlist. Sign-in
-   maps each verified GitHub login to a separate consumer for the existing
+   `https://google-seo.mcp.propel.marketing/mcp`, unchanged for both client types.
+   The pre-registered team client still requires its secret using
+   `client_secret_basic` or `client_secret_post`; a blank or wrong secret must
+   fail, and registration cannot downgrade it to `none`. Unknown clients fail.
+   Verify allowed-login acceptance and denied-login refusal on every sign-in,
+   including missing/empty allowlist refusal. Sign-in maps each allowed, verified
+   GitHub login to a separate consumer for the existing
    two-concurrent/60-per-minute limits and safe audit identity. Both auth paths
    expose the same unchanged 52 production tools, not the legacy catalog.
 8. In separately authorized staging, verify negative client/registration cases,
    separate user limits, bearer compatibility, exact catalog equality, and session
    persistence after service recreation using the same protected state volume.
-   Documentary support for pre-registered clients is not live connector acceptance.
-   After promotion, the CEO enters the downstream pair in Claude's own-client
-   settings, connects to `https://google-seo.mcp.propel.marketing/mcp`, signs in
-   through GitHub and runs the approved `gsc_list_sites` acceptance check.
+   Include public DCR, confidential-client downgrade refusal, allowlist changes,
+   registration limits and expiry/re-registration in acceptance. Documentation is
+   not live connector acceptance. After approved promotion, the CEO connects
+   Claude to the existing MCP URL using automatic DCR, signs in through GitHub
+   with an approved login and runs the approved `gsc_list_sites` acceptance check.
 
 The operator owns custody, volume preparation and ingress checks; the CEO owns
 live Claude Desktop/Claude.ai and Windows acceptance. These steps describe future
@@ -170,11 +186,18 @@ acceptance, not checks performed by this source-only update.
 OAuth state files are `oauth.sqlite3` and `epoch.key` under the state directory.
 The latter is generated privately on first initialization and reused, not enrolled
 into `/run/secrets`. Credential changes take effect only after recreation; changing
-either credential pair changes the keyed epoch and invalidates existing OAuth
-tokens and pending sign-ins. It does not invalidate personal bearer keys. Keep
+either credential pair or the configured login allowlist changes the keyed epoch
+and invalidates existing OAuth grants, registrations, tokens and pending sign-ins.
+Re-register and sign in again after an allowlist change. This does not invalidate
+personal/agent bearer keys. Keep
 current security state on code rollback, and do not roll credentials back to revive
 an old epoch. Refresh tokens rotate on use; an access token expires after one hour.
 
+Persist DCR registrations in the same protected OAuth state volume, not process
+memory or the image. DCR admits at most 1,024 clients, with at most 4,096 bytes of
+metadata per client and a 16,384-byte registration request limit. Registrations
+expire after 90 days; clients must re-register after expiry. These registrations
+share the SQLite capacity with other OAuth security state, not a separate store.
 The OAuth store holds at most 10,000 live records and a 16,384-page SQLite database
 (normally 64 MiB, plus a bounded-by-transaction rollback journal), with expired
 records reclaimed on writes. State/cookie lasts 600 seconds, a code 120 seconds,
@@ -189,6 +212,12 @@ than evicting a live user's rate history. Bearer and `github:` identities cannot
 collide. Audit tool records add an allowlisted safe `code` and `google_requests`
 attempt count, including Google token refresh sends but excluding refused URLs;
 zero means no admitted Google send, not a claim of a live provider result.
+
+Protocol references: [Claude connector authentication](https://claude.com/docs/connectors/building/authentication)
+describes DCR clients as public clients; [MCP authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization)
+defines discovery, registration, PKCE and resource authorization. The sole callback
+and capacity limits above are this service's admission policy, not broader client
+support. S256, resource validation and rotating refresh-token behavior are unchanged.
 
 ## Personal keys — planned registry changes
 

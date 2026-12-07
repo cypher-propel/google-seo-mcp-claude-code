@@ -1,5 +1,35 @@
 # Integration status
 
+## P7 — sign-in correction: source acceptance PASS
+
+Readiness PASS: approved PRD-v5 FR-7, Direct / Production internal service;
+base bb79dd6, branch feat/oauth-allowlist-dcr, four-hour budget. CEO decision
+record_14e4fa819f8e447b supersedes the historical shared-client-only gate below.
+
+Implementation d9661a0 plus exact configuration-field census correction ad16b20:
+full suite **5,089 passed, 1 intentional runtime skip**, zero failures/errors;
+that exact skipped identity passes separately against the installed candidate
+wheel. Installed-wheel OAuth/paging subset **103 passed**; focused OAuth **68
+passed**. All 5,090 current unique identities have passing execution across runs;
+overlapping subsets are not summed. Source/build inputs remain unchanged by this
+status-only handoff. No new runtime dependency or build-file change.
+
+SDK public DCR, sole Claude redirect, every-client callback allowlist and fail-closed
+empty/missing configuration pass offline with fake GitHub. Team secrets remain
+required; client binding, PKCE, resource checks and refresh rotation remain. The
+candidate proves DCR metadata/registration/refusal/challenge and bearer gsc_list_sites.
+Immutable final image/build/readback receipts, counts and release instructions:
+/home/propel/work/google-seo-large-queries/out/P7-report.md and P7-promotion.md.
+
+Only p4-cand-new is replaced; production and p4-cand-old remain unchanged. No
+live GitHub OAuth, main merge, PR creation, profile/gateway or production change.
+AC-7.7 and real signed-in AC-7.5 continuity remain CEO post-promotion checks.
+No open implementation decision request. Coordinator opens/reviews the PR with
+base feat/gsc-team-integration and obtains release approval. No consumer skill/
+package update; reconnect the failed Claude connector to refresh OAuth metadata.
+Task-owned validation artifacts and candidate custody are handed off through
+2026-12-21; original P4 state/custody retain their existing Coordinator expiry.
+
 ## P4b — staging gaps PASS; promotion custody handoff unresolved
 
 The approved before/after comparison returns 2,099 identical ordered rows.

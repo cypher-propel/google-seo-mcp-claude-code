@@ -36,6 +36,7 @@ services:
       GOOGLE_SEO_ACCEPTED_ORIGINS: "${GOOGLE_SEO_ACCEPTED_ORIGINS:-https://google-seo.mcp.propel.marketing}"
       # When enabling team OAuth, add only https://claude.ai to accepted origins.
       GOOGLE_SEO_TEAM_OAUTH_ENABLED: "${GOOGLE_SEO_TEAM_OAUTH_ENABLED:-false}"
+      GOOGLE_SEO_GITHUB_ALLOWED_LOGINS: "${GOOGLE_SEO_GITHUB_ALLOWED_LOGINS:-}"
       GOOGLE_SEO_GITHUB_APP_FILE: /run/secrets/github-oauth-app.json
       GOOGLE_SEO_TEAM_CLIENT_FILE: /run/secrets/team-oauth-client.json
       GOOGLE_SEO_OAUTH_STATE_DIR: /var/lib/google-seo/oauth

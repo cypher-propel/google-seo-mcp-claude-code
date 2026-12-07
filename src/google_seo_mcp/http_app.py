@@ -85,6 +85,7 @@ def create_http_app(
             oauth_provider = TeamOAuthProvider(
                 config.public_base_url, config.github_app_file,
                 config.team_client_file, config.oauth_state_dir, transport=oauth_transport,
+                github_allowed_logins=config.github_allowed_logins,
             )
         except Exception:
             raise ValueError("invalid team OAuth configuration") from None

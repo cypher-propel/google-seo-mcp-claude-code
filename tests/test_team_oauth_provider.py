@@ -50,6 +50,7 @@ def setup(tmp_path):
             client,
             tmp_path / "state",
             transport=transport or httpx.MockTransport(upstream),
+            github_allowed_logins=("invented-person",),
         )
 
     provider = factory()
@@ -268,15 +269,16 @@ def test_rotation_invalidates_tokens_and_pending_codes(setup):
     assert provider.epoch != replacement.epoch
 
 
-def test_metadata_and_no_registration(setup):
+def test_metadata_and_registration(setup):
     provider, browser, _, _, _ = setup
     metadata = browser.get("/.well-known/oauth-authorization-server").json()
     assert metadata["token_endpoint_auth_methods_supported"] == [
         "client_secret_post",
         "client_secret_basic",
+        "none",
     ]
     assert metadata["code_challenge_methods_supported"] == ["S256"]
-    assert "registration_endpoint" not in metadata
+    assert metadata["registration_endpoint"] == BASE + "/register"
     resource = browser.get("/.well-known/oauth-protected-resource/mcp").json()
     assert resource["resource"] == provider.resource
     assert browser.post("/register", json={}).status_code == 400

@@ -226,6 +226,7 @@ def test_model_has_exact_provider_and_team_oauth_fields():
     assert set(ProductionRuntimeConfig.model_fields) == original | {
         "bing_credentials_file", "require_bing_credentials", "pagespeed_api_key_file",
         "team_oauth_enabled", "github_app_file", "team_client_file", "oauth_state_dir",
+        "github_allowed_logins",
     }
 
 
