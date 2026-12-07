@@ -46,9 +46,11 @@ from mcp.server.auth.routes import (
 from mcp.server.auth.settings import ClientRegistrationOptions, RevocationOptions
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from pydantic import AnyHttpUrl
-from starlette.datastructures import FormData
+from starlette.datastructures import FormData, QueryParams
 from starlette.responses import JSONResponse, RedirectResponse
 from starlette.routing import Route
+
+from .consumer_auth import emit_oauth_refusal
 
 REDIRECT_URI = "https://claude.ai/api/mcp/auth_callback"
 GITHUB_AUTHORIZE = "https://github.com/login/oauth/authorize"
@@ -163,12 +165,14 @@ class _Authenticator:
         if client.token_endpoint_auth_method == "none":
             if auth or "client_secret" in form:
                 raise AuthenticationError("Invalid client authentication")
-        elif (
-            not isinstance(secret, str)
-            or not client.client_secret
-            or not hmac.compare_digest(secret.encode(), client.client_secret.encode())
-        ):
-            raise AuthenticationError("Invalid client authentication")
+        else:
+            method = "client_secret_basic" if auth else "client_secret_post"
+            # Preserve legacy team Basic/POST semantics, but bind dynamic methods.
+            if (cid != self.provider.client.client_id
+                    and client.token_endpoint_auth_method != method):
+                raise AuthenticationError("Invalid client authentication")
+            if not await self.provider.check_client_secret(client, secret):
+                raise AuthenticationError("Invalid client authentication")
         form["client_id"] = cid
         request._form = FormData(form)
         return client
@@ -269,10 +273,10 @@ class TeamOAuthProvider:
         self.routes += [
             Route("/.well-known/oauth-authorization-server",
                   MetadataHandler(self.metadata).handle, methods=["GET"]),
-            Route("/authorize", self._authorize_http, methods=["GET", "POST"]),
-            Route("/token", self._token_http, methods=["POST"]),
-            Route("/auth/callback", self._callback, methods=["GET"]),
-            Route("/register", self._register_http, methods=["POST"]),
+            Route("/authorize", self._audited(self._authorize_http), methods=["GET", "POST"]),
+            Route("/token", self._audited(self._token_http), methods=["POST"]),
+            Route("/auth/callback", self._audited(self._callback), methods=["GET"]),
+            Route("/register", self._audited(self._register_http), methods=["POST"]),
         ]
         self.routes += create_protected_resource_routes(
             AnyHttpUrl(self.resource), [AnyHttpUrl(self.public_base_url)], scopes_supported=["mcp"]
@@ -288,6 +292,30 @@ class TeamOAuthProvider:
             transport=transport,
             github_allowed_logins=config.github_allowed_logins,
         )
+
+    def _audited(self, handler):
+        async def endpoint(request):
+            try:
+                response = await handler(request)
+            except Exception:
+                response = _error("temporarily_unavailable", 503)
+            if response.status_code >= 400:
+                # Never emit SDK descriptions, request data, or exceptions.
+                try:
+                    error = json.loads(response.body).get("error")
+                except (ValueError, AttributeError):
+                    error = None
+                allowed = {
+                    "invalid_request", "invalid_client", "invalid_client_metadata",
+                    "invalid_redirect_uri", "invalid_target", "invalid_grant",
+                    "unsupported_grant_type", "access_denied", "temporarily_unavailable",
+                }
+                reason = "oauth_" + error if type(error) is str and error in allowed else "oauth_invalid_request"
+                request.scope["oauth_refusal_code"] = reason
+                if not request.scope.get("oauth_edge_audit"):
+                    emit_oauth_refusal(request.scope, response.status_code, reason)
+            return response
+        return endpoint
 
     def _db(self):
         # A class-based context manager is intentional: SDK error dataclasses are
@@ -336,19 +364,37 @@ class TeamOAuthProvider:
             return self.client
         with self._db() as db:
             saved = self._get(db, "client", client_id)
-        return OAuthClientInformationFull(client_id=client_id, **saved[0]) if saved else None
+        if not saved:
+            return None
+        payload = dict(saved[0])
+        payload.pop("client_secret_hash", None)
+        return OAuthClientInformationFull(client_id=client_id, **payload)
+
+    async def check_client_secret(self, client, secret):
+        if not isinstance(secret, str) or not secret:
+            return False
+        if client.client_id == self.client.client_id:
+            return hmac.compare_digest(secret.encode(), self.client.client_secret.encode())
+        with self._db() as db:
+            saved = self._get(db, "client", client.client_id)
+        digest = saved[0].get("client_secret_hash") if saved else None
+        return isinstance(digest, str) and hmac.compare_digest(self._digest(secret), digest)
 
     async def register_client(self, client_info):
         if (
             [str(uri) for uri in client_info.redirect_uris] != [REDIRECT_URI]
-            or client_info.token_endpoint_auth_method != "none"
-            or client_info.client_secret is not None
+            or client_info.token_endpoint_auth_method not in (
+                "none", "client_secret_post", "client_secret_basic"
+            )
+            or (client_info.token_endpoint_auth_method == "none") != (client_info.client_secret is None)
             or set(client_info.grant_types) != {"authorization_code", "refresh_token"}
             or client_info.response_types != ["code"]
             or client_info.scope != "mcp"
         ):
             raise RegistrationError("invalid_client_metadata", "Invalid client metadata")
         payload = client_info.model_dump(mode="json", exclude={"client_id", "client_secret"})
+        if client_info.client_secret is not None:
+            payload["client_secret_hash"] = self._digest(client_info.client_secret)
         if len(json.dumps(payload).encode()) > MAX_CLIENT_BYTES:
             raise RegistrationError("invalid_client_metadata", "Client metadata too large")
         try:
@@ -368,7 +414,6 @@ class TeamOAuthProvider:
             await self.get_client(client.client_id) is None
             or str(params.redirect_uri) != REDIRECT_URI
             or params.resource != self.resource
-            or params.scopes not in (None, [], ["mcp"])
             or not re.fullmatch(r"[A-Za-z0-9_-]{43}", params.code_challenge)
         ):
             raise AuthorizeError("invalid_request", "Invalid authorization request")
@@ -416,6 +461,14 @@ class TeamOAuthProvider:
             params = await request.form()
         if len(params) != len(params.multi_items()):
             raise ValueError
+        # Normalize only after original size/duplicate checks. Unknown labels
+        # grant no extra authority: this service has exactly one scope.
+        normalized = dict(params)
+        normalized["scope"] = "mcp"
+        if request.method == "GET":
+            request._query_params = QueryParams(normalized)
+        else:
+            request._form = FormData(normalized)
         return params
 
     async def _authorize_http(self, request):
@@ -458,6 +511,12 @@ class TeamOAuthProvider:
             params = await self._parameters(request)
             if params.get("resource") != self.resource:
                 return _error("invalid_target")
+            # Check original bytes-as-text before the SDK's URL canonicalization:
+            # equivalent host spellings/default ports are not the registered URI.
+            if (params.get("grant_type") == "authorization_code"
+                    and "redirect_uri" in params
+                    and params.get("redirect_uri") != REDIRECT_URI):
+                return _error()
             if params.get("grant_type") == "authorization_code" and not re.fullmatch(
                 r"[A-Za-z0-9._~-]{43,128}", params.get("code_verifier", "")
             ):
@@ -581,10 +640,16 @@ class TeamOAuthProvider:
             metadata = json.loads(body, object_pairs_hook=_unique)
             if not isinstance(metadata, dict) or metadata.get("redirect_uris") != [REDIRECT_URI]:
                 return _error("invalid_redirect_uri")
-            # Claude DCR is public. Never issue a secret or downgrade the team client.
+            if (len(json.dumps(metadata).encode()) > MAX_CLIENT_BYTES
+                    or (metadata.get("scope") is not None and not isinstance(metadata["scope"], str))):
+                return _error("invalid_client_metadata")
+            # SDK issues confidential secrets once; only hashes are persisted.
             metadata.setdefault("token_endpoint_auth_method", "none")
+            metadata["scope"] = "mcp"
             request._json = metadata
             response = await RegistrationHandler(self, self.registration).handle(request)
+            if response.status_code != 201:
+                return _error("invalid_client_metadata")
             response.headers["Cache-Control"] = "no-store"
             return response
         except Exception:

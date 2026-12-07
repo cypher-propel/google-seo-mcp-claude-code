@@ -28,13 +28,20 @@ MAX_HEADER_BYTES = 16 * 1024
 MAX_TOKEN_BYTES = 1024
 MAX_CONSUMER_BUCKETS = 4096
 CONSUMER_PATTERN = r"(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,63}|github:[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?)"
+OAUTH_AUDIT_ROUTES = frozenset({"/register", "/authorize", "/token", "/auth/callback"})
+OAUTH_AUDIT_CODES = frozenset({
+    "oauth_invalid_request", "oauth_invalid_client", "oauth_invalid_client_metadata",
+    "oauth_invalid_redirect_uri", "oauth_invalid_target", "oauth_invalid_grant",
+    "oauth_unsupported_grant_type", "oauth_access_denied", "oauth_temporarily_unavailable",
+    "oauth_admission_denied", "oauth_method_not_allowed", "oauth_outer_error",
+})
 SAFE_AUDIT_CODES = frozenset({
     "agency_discovery_incomplete", "credentials_missing", "credentials_invalid",
     "vendor_unavailable", "google_client_unavailable", "provider_unavailable",
     "provider_not_configured", "invalid_request", "provider_error", "invalid_tool_arguments",
     "tool_not_allowed", "site_denied", "deadline_exceeded", "response_too_large",
     "credentials_changed",
-})
+}) | OAUTH_AUDIT_CODES
 log = logging.getLogger(__name__)
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", strict=True)]
 
@@ -96,6 +103,14 @@ def _bounded_audit_payload(payload: dict) -> dict | None:
         if type(count) is not int or not 0 <= count <= 2**63 - 1:
             return None
         safe["google_requests"] = count
+    if "route" in payload:
+        route = payload["route"]
+        if type(route) is not str or route not in OAUTH_AUDIT_ROUTES:
+            return None
+        # OAuth refusals never attribute a GitHub login or a tool.
+        if consumer is not None or tool is not None or payload.get("code") not in OAUTH_AUDIT_CODES:
+            return None
+        safe["route"] = route
     return safe
 
 
@@ -107,6 +122,16 @@ def emit_hosted_audit(logger: logging.Logger, audit_payload: dict) -> None:
             json.dumps(safe, separators=(",", ":"), allow_nan=False),
             extra={"_hosted_audit_marker": _HOSTED_AUDIT_MARKER},
         )
+
+
+def emit_oauth_refusal(scope, status, code):
+    """Use the established marked sink with enum-only OAuth provenance."""
+    emit_hosted_audit(log, {
+        "request_id": scope.get("request_id") or uuid.uuid4().hex,
+        "consumer": None, "tool": None, "outcome": "denied",
+        "duration_ms": 0, "status": status,
+        "route": scope.get("path"), "code": code,
+    })
 
 
 def _hosted_audit_message(record: logging.LogRecord) -> str | None:
@@ -244,6 +269,9 @@ class ConsumerKeyEdgeMiddleware:
             return await self._admit(scope, receive, send)
         request_id = uuid.uuid4().hex
         scope["request_id"] = request_id
+        oauth_route = self.oauth_provider is not None and scope.get("path") in OAUTH_AUDIT_ROUTES
+        if oauth_route:
+            scope["oauth_edge_audit"] = True
         context_token = request_id_context.set(request_id)
         consumer_token = consumer_context.set(None)
         scope.pop("authenticated_consumer", None)
@@ -263,6 +291,13 @@ class ConsumerKeyEdgeMiddleware:
             return await self._admit(scope, receive, audited_send)
         finally:
             consumer = scope.get("authenticated_consumer")
+            if oauth_route and (status is None or status >= 400):
+                fallback = (
+                    "oauth_outer_error" if status is None or status >= 500
+                    else "oauth_method_not_allowed" if status == 405
+                    else "oauth_admission_denied"
+                )
+                emit_oauth_refusal(scope, status, scope.get("oauth_refusal_code", fallback))
             emit_hosted_audit(
                 log, {
                     "request_id": request_id,

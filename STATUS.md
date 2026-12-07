@@ -1,5 +1,37 @@
 # Integration status
 
+## P8 — registration compatibility PASS; ready for Coordinator review
+
+Readiness PASS: CEO-approved PRD-v5 FR-7 / AC-7.7; Direct / Production internal
+service. Coordinator dispatch from integration 3cb1d66, branch feat/dcr-compat;
+two-hour budget. Reproduced confidential-method and claudeai-scope registration
+400s offline before changes. Completed compatibility, safe refusal audits, offline
+regressions and candidate qualification. No production change authorized or made.
+
+Source implementation 74cceeb: full source suite 5,166 passed / one deliberate
+installed-wheel qualification skip, 580.11 seconds; that exact case passes
+separately against the candidate wheel. Focused suite 191 passed; installed-wheel
+OAuth/hosted-GSC/integration subset 171 passed. Overlapping subsets are not added.
+Public/confidential clients, unknown scopes to actual tools, every-client login
+gate, secret/method binding and hash-only durable storage, exact redirect, PKCE,
+resource/replay/refresh and private route/reason audit tests pass offline.
+
+Candidate: all five dispatched registration bodies plus Basic return 201;
+confidential missing/wrong secrets 401; non-Claude redirect 400; 401 MCP challenge
+and bearer gsc_list_sites pass. All 86 application members and 74 locked dependencies
+match. Production and every sibling ID/image/start remain unchanged and healthy.
+Only p4-cand-new is recreated, using its existing isolated OAuth volume. No live
+GitHub OAuth, merge, PR creation, consumer/profile/gateway or dependency change.
+
+Final immutable image/head, complete-suite and candidate receipts, limitations,
+release delta and PR copy: /home/propel/work/google-seo-large-queries/out/P8-report.md.
+This documentation-only close-out preserves all tested application/test/build bytes;
+the exact pushed head is rebuilt and read back on the authorized candidate.
+Coordinator owns review/promotion under the existing CEO release approval; actual
+Claude Desktop AC-7.7 and signed-in continuity remain post-promotion checks.
+No consumer skill/package update; reconnect the failed connector after promotion.
+Task artifacts/worktree are handed off through 2026-12-21. No open decision request.
+
 ## P7 — sign-in correction: source acceptance PASS
 
 Readiness PASS: approved PRD-v5 FR-7, Direct / Production internal service;
