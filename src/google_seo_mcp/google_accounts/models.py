@@ -54,6 +54,8 @@ class GoogleAccountError(RuntimeError):
             "deadline_exceeded",
             "agency_discovery_incomplete",
             "site_denied",
+            "response_too_large",
+            "invalid_tool_arguments",
         ],
     ) -> None:
         allowed = {
@@ -63,6 +65,8 @@ class GoogleAccountError(RuntimeError):
             "deadline_exceeded",
             "agency_discovery_incomplete",
             "site_denied",
+            "response_too_large",
+            "invalid_tool_arguments",
         }
         self.code = code if code in allowed else "credentials_invalid"
         super().__init__(self.code)
@@ -190,7 +194,7 @@ class GoogleSdkClients:
 _WIRE = TypeAdapter(JsonValue, config=ConfigDict(strict=True, hide_input_in_errors=True))
 
 
-def _validate_wire(value: object) -> JsonValue:
+def _validate_wire(value: object, *, assembled_row: bool = False) -> JsonValue:
     """Bound SDK results before consumers admit them; no unchecked SDK handles."""
     # Bound traversal before recursive validation/serialization, including cycles.
     pending = [(value, 0)]
@@ -198,7 +202,9 @@ def _validate_wire(value: object) -> JsonValue:
     while pending:
         item, depth = pending.pop()
         nodes += 1
-        if nodes > 100000 or depth > 64:
+        if not assembled_row and nodes > 100000:
+            raise GoogleAccountError("response_too_large")
+        if depth > 64:
             raise GoogleAccountError("agency_discovery_incomplete")
         if type(item) is dict:
             if any(type(k) is not str for k in item):
@@ -217,19 +223,58 @@ def _validate_wire(value: object) -> JsonValue:
                 raise GoogleAccountError("agency_discovery_incomplete")
         elif item is not None and type(item) is not bool:
             raise GoogleAccountError("agency_discovery_incomplete")
-        if size > 2097152:
-            raise GoogleAccountError("agency_discovery_incomplete")
+        if not assembled_row and size > 2097152:
+            raise GoogleAccountError("response_too_large")
     return _WIRE.validate_python(value)
 
 
 def validate_google_wire(value: object) -> JsonValue:
     """Normalize all wire validation errors without confidential input context."""
     result = None
-    failed = False
+    failure = None
     try:
         result = _validate_wire(value)
+    except GoogleAccountError as error:
+        failure = error.code
     except Exception:
-        failed = True
-    if failed:
-        raise GoogleAccountError("agency_discovery_incomplete") from None
+        failure = "agency_discovery_incomplete"
+    if failure:
+        _raise_wire_error(failure)
     return result
+
+
+def _raise_wire_error(code):
+    # `from None` alone retains __context__ when called inside an except block.
+    error = GoogleAccountError(code)
+    try:
+        raise error from None
+    except GoogleAccountError:
+        error.__context__ = error.__cause__ = None
+        raise
+
+
+def validate_gsc_assembled_rows(rows: object, *, max_rows: int = 25000) -> list:
+    """Admit already transport-checked GSC rows, never arbitrary SDK handles.
+
+    Aggregate count/string budgets do not apply here. Row type/depth/number
+    contracts still do; credential reflection is checked by the owning executor.
+    """
+    failure = None
+    try:
+        if type(max_rows) is not int or not (1 <= max_rows <= 25000 or max_rows == 250000):
+            raise GoogleAccountError("invalid_tool_arguments")
+        if type(rows) is not list:
+            raise GoogleAccountError("agency_discovery_incomplete")
+        if len(rows) > max_rows:
+            raise GoogleAccountError("response_too_large")
+        for row in rows:
+            if type(row) is not dict:
+                raise GoogleAccountError("agency_discovery_incomplete")
+            _validate_wire(row, assembled_row=True)
+    except GoogleAccountError as error:
+        failure = error.code
+    except Exception:
+        failure = "agency_discovery_incomplete"
+    if failure:
+        _raise_wire_error(failure)
+    return rows

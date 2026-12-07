@@ -213,7 +213,7 @@ def test_bing_exact_defaults_preserve_legacy_and_hosted_configuration(environmen
     assert direct.require_bing_credentials is False
 
 
-def test_bing_model_has_exactly_three_additive_fields():
+def test_model_has_exact_provider_and_team_oauth_fields():
     original = {
         "transport", "profile", "host", "port", "public_base_url", "accepted_hosts",
         "accepted_origins", "consumer_keys_file", "service_account_file", "google_auth_mode",
@@ -225,6 +225,8 @@ def test_bing_model_has_exactly_three_additive_fields():
     }
     assert set(ProductionRuntimeConfig.model_fields) == original | {
         "bing_credentials_file", "require_bing_credentials", "pagespeed_api_key_file",
+        "team_oauth_enabled", "github_app_file", "team_client_file", "oauth_state_dir",
+        "github_allowed_logins",
     }
 
 

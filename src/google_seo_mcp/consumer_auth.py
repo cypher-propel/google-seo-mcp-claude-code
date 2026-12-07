@@ -26,13 +26,28 @@ MAX_REGISTRY_BYTES = 1024 * 1024
 MAX_BODY_BYTES = 4 * 1024 * 1024
 MAX_HEADER_BYTES = 16 * 1024
 MAX_TOKEN_BYTES = 1024
+MAX_CONSUMER_BUCKETS = 4096
+CONSUMER_PATTERN = r"(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,63}|github:[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?)"
+OAUTH_AUDIT_ROUTES = frozenset({"/register", "/authorize", "/token", "/auth/callback"})
+OAUTH_AUDIT_CODES = frozenset({
+    "oauth_invalid_request", "oauth_invalid_client", "oauth_invalid_client_metadata",
+    "oauth_invalid_redirect_uri", "oauth_invalid_target", "oauth_invalid_grant",
+    "oauth_unsupported_grant_type", "oauth_access_denied", "oauth_temporarily_unavailable",
+    "oauth_admission_denied", "oauth_method_not_allowed", "oauth_outer_error",
+})
+SAFE_AUDIT_CODES = frozenset({
+    "agency_discovery_incomplete", "credentials_missing", "credentials_invalid",
+    "vendor_unavailable", "google_client_unavailable", "provider_unavailable",
+    "provider_not_configured", "invalid_request", "provider_error", "invalid_tool_arguments",
+    "tool_not_allowed", "site_denied", "deadline_exceeded", "response_too_large",
+    "credentials_changed",
+}) | OAUTH_AUDIT_CODES
 log = logging.getLogger(__name__)
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", strict=True)]
 
 # An in-process capability, never accepted from JSON or a logger's name. Only
 # controlled request/tool emitters use this; arbitrary Python code is trusted.
 _HOSTED_AUDIT_MARKER = object()
-
 
 @lru_cache(maxsize=1)
 def _audit_tool_names() -> frozenset[str]:
@@ -58,7 +73,7 @@ def _bounded_audit_payload(payload: dict) -> dict | None:
         return None
     if consumer is not None and (
         type(consumer) is not str
-        or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", consumer) is None
+        or re.fullmatch(CONSUMER_PATTERN, consumer) is None
     ):
         return None
     if tool is not None and (
@@ -78,6 +93,24 @@ def _bounded_audit_payload(payload: dict) -> dict | None:
     }
     if "status" in payload:
         safe["status"] = status
+    if "code" in payload:
+        code = payload["code"]
+        if code is not None and (type(code) is not str or code not in SAFE_AUDIT_CODES):
+            return None
+        safe["code"] = code
+    if "google_requests" in payload:
+        count = payload["google_requests"]
+        if type(count) is not int or not 0 <= count <= 2**63 - 1:
+            return None
+        safe["google_requests"] = count
+    if "route" in payload:
+        route = payload["route"]
+        if type(route) is not str or route not in OAUTH_AUDIT_ROUTES:
+            return None
+        # OAuth refusals never attribute a GitHub login or a tool.
+        if consumer is not None or tool is not None or payload.get("code") not in OAUTH_AUDIT_CODES:
+            return None
+        safe["route"] = route
     return safe
 
 
@@ -89,6 +122,16 @@ def emit_hosted_audit(logger: logging.Logger, audit_payload: dict) -> None:
             json.dumps(safe, separators=(",", ":"), allow_nan=False),
             extra={"_hosted_audit_marker": _HOSTED_AUDIT_MARKER},
         )
+
+
+def emit_oauth_refusal(scope, status, code):
+    """Use the established marked sink with enum-only OAuth provenance."""
+    emit_hosted_audit(log, {
+        "request_id": scope.get("request_id") or uuid.uuid4().hex,
+        "consumer": None, "tool": None, "outcome": "denied",
+        "duration_ms": 0, "status": status,
+        "route": scope.get("path"), "code": code,
+    })
 
 
 def _hosted_audit_message(record: logging.LogRecord) -> str | None:
@@ -149,7 +192,7 @@ class ConsumerKeyRegistry(BaseModel):
 
 class AuthenticatedConsumer(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-    consumer_id: Identifier
+    consumer_id: Annotated[str, Field(pattern="^" + CONSUMER_PATTERN + "$", strict=True)]
     key_id: Identifier
 
 
@@ -157,6 +200,8 @@ consumer_context: ContextVar[AuthenticatedConsumer | None] = ContextVar(
     "authenticated_consumer", default=None
 )
 request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
+# Mutable request-local cell survives AnyIO context copying into sync workers.
+google_request_count: ContextVar[list[int] | None] = ContextVar("google_request_count", default=None)
 
 
 def _unique_object(pairs):
@@ -193,17 +238,25 @@ def verify_consumer_key(token: str, registry: ConsumerKeyRegistry) -> Authentica
 
 
 class ConsumerKeyEdgeMiddleware:
-    """Single-process admission; state is bounded by the validated registry."""
+    """Single-process dual admission with lazy, bounded, idle-expiring buckets."""
 
-    def __init__(self, app, registry: ConsumerKeyRegistry, config: ProductionRuntimeConfig):
+    def __init__(self, app, registry: ConsumerKeyRegistry, config: ProductionRuntimeConfig,
+                 *, oauth_provider=None):
         self.app, self.registry, self.config = app, registry, config
-        self._inflight = {entry.consumer_id: 0 for entry in registry.consumers if entry.enabled}
-        self._requests = {name: deque(maxlen=60) for name in self._inflight}
+        self.oauth_provider = oauth_provider
+        self._public_paths = frozenset(route.path for route in oauth_provider.routes) if oauth_provider else frozenset()
+        self._inflight = {}
+        self._requests = {}
 
     async def _reject(self, send, status: int, code: str, retry: int | None = None):
         headers = [(b"content-type", b"application/json"), (b"cache-control", b"no-store")]
         if status == 401:
-            headers.append((b"www-authenticate", b"Bearer"))
+            challenge = (
+                'Bearer resource_metadata="' + self.config.public_base_url
+                + '/.well-known/oauth-protected-resource/mcp"'
+                if self.oauth_provider else "Bearer"
+            )
+            headers.append((b"www-authenticate", challenge.encode("ascii")))
         if retry is not None:
             headers.append((b"retry-after", str(retry).encode("ascii")))
         body = json.dumps({"error": code}).encode("ascii")
@@ -216,6 +269,9 @@ class ConsumerKeyEdgeMiddleware:
             return await self._admit(scope, receive, send)
         request_id = uuid.uuid4().hex
         scope["request_id"] = request_id
+        oauth_route = self.oauth_provider is not None and scope.get("path") in OAUTH_AUDIT_ROUTES
+        if oauth_route:
+            scope["oauth_edge_audit"] = True
         context_token = request_id_context.set(request_id)
         consumer_token = consumer_context.set(None)
         scope.pop("authenticated_consumer", None)
@@ -235,6 +291,13 @@ class ConsumerKeyEdgeMiddleware:
             return await self._admit(scope, receive, audited_send)
         finally:
             consumer = scope.get("authenticated_consumer")
+            if oauth_route and (status is None or status >= 400):
+                fallback = (
+                    "oauth_outer_error" if status is None or status >= 500
+                    else "oauth_method_not_allowed" if status == 405
+                    else "oauth_admission_denied"
+                )
+                emit_oauth_refusal(scope, status, scope.get("oauth_refusal_code", fallback))
             emit_hosted_audit(
                 log, {
                     "request_id": request_id,
@@ -267,8 +330,11 @@ class ConsumerKeyEdgeMiddleware:
         path, method = scope.get("path"), scope.get("method")
         liveness = path == "/healthz" and method == "GET"
         readiness = path == "/readyz"
+        public_oauth = path in self._public_paths
+        if public_oauth and len(values.get(b"authorization", [])) > 1:
+            return await self._reject(send, 400, "invalid_request")
         consumer = None
-        if not liveness and not readiness:
+        if not liveness and not readiness and not public_oauth:
             auth = values.get(b"authorization", [])
             if len(auth) != 1 or len(auth[0]) > MAX_TOKEN_BYTES + 7:
                 return await self._reject(send, 401, "unauthorized")
@@ -279,6 +345,13 @@ class ConsumerKeyEdgeMiddleware:
             if scheme != "Bearer":
                 return await self._reject(send, 401, "unauthorized")
             consumer = verify_consumer_key(token, self.registry)
+            if consumer is None and self.oauth_provider is not None:
+                verified = await self.oauth_provider.load_access_token(token)
+                if (verified is not None and verified.resource == self.config.public_base_url + "/mcp"
+                        and verified.expires_at is not None and verified.expires_at > time.time()
+                        and type(verified.subject) is str
+                        and re.fullmatch(r"github:[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?", verified.subject)):
+                    consumer = AuthenticatedConsumer(consumer_id=verified.subject, key_id="oauth")
             if consumer is None:
                 return await self._reject(send, 401, "unauthorized")
             # Attribute authenticated denials as well as dispatched requests.
@@ -304,34 +377,47 @@ class ConsumerKeyEdgeMiddleware:
                 local = False
             if not local:
                 return await self._reject(send, 403, "local_only")
-        if consumer is None:
+        if consumer is None and not public_oauth:
             return await self.app(scope, receive, send)
         lengths = values.get(b"content-length", [])
+        body_limit = 16384 if public_oauth else MAX_BODY_BYTES
         if (
             len(lengths) > 1
             or (
                 lengths
                 and (
                     not re.fullmatch(rb"[0-9]{1,10}", lengths[0])
-                    or int(lengths[0]) > MAX_BODY_BYTES
+                    or int(lengths[0]) > body_limit
                 )
             )
             or (lengths and b"transfer-encoding" in values)
         ):
             return await self._reject(send, 413, "invalid_body_size")
-        name, now = consumer.consumer_id, time.monotonic()
-        requests = self._requests[name]
-        while requests and requests[0] <= now - 60:
-            requests.popleft()
-        if self._inflight[name] >= 2:
-            return await self._reject(send, 429, "concurrency_limit", 1)
-        if len(requests) >= 60:
-            return await self._reject(
-                send, 429, "rate_limit", max(1, math.ceil(60 - now + requests[0]))
-            )
-        # No awaits between checking and reserving these process-local slots.
-        requests.append(now)
-        self._inflight[name] += 1
+        name = consumer.consumer_id if consumer else None
+        if name is not None:
+            now = time.monotonic()
+            for candidate in list(self._requests):
+                queue = self._requests[candidate]
+                while queue and queue[0] <= now - 60:
+                    queue.popleft()
+                if not queue and not self._inflight[candidate]:
+                    del self._requests[candidate]
+                    del self._inflight[candidate]
+            if name not in self._requests:
+                if len(self._requests) >= MAX_CONSUMER_BUCKETS:
+                    return await self._reject(send, 429, "consumer_capacity", 60)
+                self._requests[name] = deque(maxlen=60)
+                self._inflight[name] = 0
+            requests = self._requests[name]
+            if self._inflight[name] >= 2:
+                return await self._reject(send, 429, "concurrency_limit", 1)
+            if len(requests) >= 60:
+                return await self._reject(
+                    send, 429, "rate_limit", max(1, math.ceil(60 - now + requests[0]))
+                )
+            # No awaits between checking and reserving process-local slots.
+            requests.append(now)
+            self._inflight[name] += 1
         try:
             body = bytearray()
             while True:
@@ -341,7 +427,7 @@ class ConsumerKeyEdgeMiddleware:
                 if message["type"] != "http.request":
                     return await self._reject(send, 400, "invalid_request")
                 chunk = message.get("body", b"")
-                if len(body) + len(chunk) > MAX_BODY_BYTES:
+                if len(body) + len(chunk) > body_limit:
                     return await self._reject(send, 413, "body_too_large")
                 body.extend(chunk)
                 if not message.get("more_body", False):
@@ -359,4 +445,5 @@ class ConsumerKeyEdgeMiddleware:
 
             return await self.app(scope, buffered_receive, send)
         finally:
-            self._inflight[name] -= 1
+            if name is not None:
+                self._inflight[name] -= 1

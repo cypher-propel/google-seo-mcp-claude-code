@@ -169,6 +169,7 @@ def probe(tmp_path, profile, code):
         for row in rows:
             assert set(row) <= {
                 "request_id", "consumer", "tool", "outcome", "duration_ms", "status",
+                "code", "google_requests",
             }
             assert row["consumer"] == "privacy-fixture"
             assert len(row["request_id"]) == 32

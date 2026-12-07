@@ -66,6 +66,11 @@ class ProductionRuntimeConfig(BaseModel):
     accepted_hosts: tuple[str, ...] = ()
     accepted_origins: tuple[str, ...] = ()
     consumer_keys_file: Path | None = Field(default=None, repr=False)
+    team_oauth_enabled: bool = Field(default=False, strict=True)
+    github_allowed_logins: tuple[str, ...] = Field(default=(), repr=False)
+    github_app_file: Path = Field(default=Path("/run/secrets/github-oauth-app.json"), repr=False)
+    team_client_file: Path = Field(default=Path("/run/secrets/team-oauth-client.json"), repr=False)
+    oauth_state_dir: Path = Field(default=Path("/var/lib/google-seo/oauth"), repr=False)
     service_account_file: Path | None = Field(default=None, repr=False)
     google_auth_mode: Literal["legacy", "dual-user-oauth"] = "legacy"
     google_oauth_client_file: Path = Field(
@@ -102,6 +107,7 @@ class ProductionRuntimeConfig(BaseModel):
 
     @field_validator(
         "bing_credentials_file", "consumer_keys_file", "service_account_file",
+        "github_app_file", "team_client_file", "oauth_state_dir",
         "google_oauth_client_file", "google_oauth_propel_dms_file",
         "google_oauth_addourteam99_file", mode="before"
     )
@@ -133,6 +139,16 @@ class ProductionRuntimeConfig(BaseModel):
             raise ValueError("invalid approved binding")
         return value
 
+    @field_validator("github_allowed_logins")
+    @classmethod
+    def validate_github_logins(cls, values: tuple[str, ...]) -> tuple[str, ...]:
+        if len(values) > 1024 or any(
+            re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", value) is None
+            for value in values
+        ):
+            raise ValueError("invalid GitHub allowlist")
+        return tuple(dict.fromkeys(value.lower() for value in values))
+
     @field_validator("host")
     @classmethod
     def validate_bind(cls, value: str) -> str:
@@ -163,6 +179,12 @@ class ProductionRuntimeConfig(BaseModel):
 
     @model_validator(mode="after")
     def enforce_profile(self) -> ProductionRuntimeConfig:
+        if self.team_oauth_enabled and (
+            self.transport != "streamable-http" or self.profile != "production"
+        ):
+            raise ValueError("team OAuth requires hosted production")
+        if self.oauth_state_dir == Path("/run/secrets") or Path("/run/secrets") in self.oauth_state_dir.parents:
+            raise ValueError("OAuth state must be outside secret custody")
         if self.transport == "streamable-http" and self.profile != "production":
             raise ValueError("HTTP requires production profile")
         if self.profile == "production":
@@ -244,6 +266,19 @@ def load_runtime_config(
             ),
             "consumer_keys_file": environment.get("GOOGLE_SEO_CONSUMER_KEYS_FILE")
             or ("/run/secrets/consumer-keys.json" if profile == "production" else None),
+            "github_app_file": environment.get(
+                "GOOGLE_SEO_GITHUB_APP_FILE", "/run/secrets/github-oauth-app.json"
+            ),
+            "github_allowed_logins": tuple(
+                part.strip() for part in environment.get("GOOGLE_SEO_GITHUB_ALLOWED_LOGINS", "").split(",")
+                if part.strip()
+            ),
+            "team_client_file": environment.get(
+                "GOOGLE_SEO_TEAM_CLIENT_FILE", "/run/secrets/team-oauth-client.json"
+            ),
+            "oauth_state_dir": environment.get(
+                "GOOGLE_SEO_OAUTH_STATE_DIR", "/var/lib/google-seo/oauth"
+            ),
             "service_account_file": environment.get("GOOGLE_SEO_SERVICE_ACCOUNT_FILE"),
             "google_oauth_client_file": environment.get(
                 "GOOGLE_SEO_OAUTH_CLIENT_FILE", "/run/secrets/google-seo-oauth-client.json"
@@ -270,6 +305,7 @@ def load_runtime_config(
                     raise ValueError("invalid trusted authority")
                 fields[field] = tuple(part.strip() for part in environment[variable].split(","))
         for field, variable in (
+            ("team_oauth_enabled", "GOOGLE_SEO_TEAM_OAUTH_ENABLED"),
             ("require_google_credentials", "GOOGLE_SEO_REQUIRE_GOOGLE_CREDENTIALS"),
             ("require_bing_credentials", "GOOGLE_SEO_REQUIRE_BING_CREDENTIALS"),
             ("allow_indexnow", "GOOGLE_SEO_ALLOW_INDEXNOW"),

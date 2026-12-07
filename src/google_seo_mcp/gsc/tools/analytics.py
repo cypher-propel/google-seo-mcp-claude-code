@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import time
 
+from pydantic import StrictInt
+
 from ...auth import get_google_account_registry, get_webmasters, is_hosted_production
 from ...google_accounts.models import GoogleRequestDeadline
 from ...guardrails import with_meta
-from ..analytics import aggregate_totals, query_search_analytics
+from ..analytics import _validate_paging_arguments, aggregate_totals, query_search_analytics
 from ..dates import period, prior_period
 
 
@@ -29,6 +31,14 @@ def _run_query(client, query, *args, **kwargs):
     # Reusing this executor across windows also reuses its original deadline;
     # each execution rechecks current generation and fresh property membership.
     if isinstance(client, _BoundRead):
+        if query is query_search_analytics:
+            max_rows = (
+                250_000 if kwargs.get("fetch_all", False)
+                else min(kwargs.get("row_limit", 25_000), 25_000)
+            )
+            return client.executor.execute_gsc_paging(
+                lambda sdk: query(sdk.gsc, *args, **kwargs), max_rows=max_rows,
+            )
         return client.executor.execute(lambda sdk: query(sdk.gsc, *args, **kwargs))
     return query(client, *args, **kwargs)
 
@@ -38,24 +48,31 @@ def search_analytics(
     start_date: str,
     end_date: str,
     dimensions: list[str] | None = None,
-    row_limit: int = 1000,
+    row_limit: StrictInt = 1000,
     search_type: str = "web",
     country: str | None = None,
     device: str | None = None,
+    start_row: StrictInt = 0,
 ) -> dict:
-    """Custom Search Analytics query.
+    """Search Analytics query. Rows are sorted by clicks, highest first.
 
     Args:
-        site_url: Property URL.
-        start_date / end_date: ISO YYYY-MM-DD.
+        site_url: Property exactly as gsc_list_sites returns it.
+        start_date / end_date: YYYY-MM-DD.
         dimensions: e.g. ["query"], ["page"], ["query","page"], ["country"], ["device"].
-        row_limit: Max rows (server-side cap 25000).
+        row_limit: Rows per call, 1-25000 (default 1000).
+        start_row: Rows to skip (default 0). For more rows, repeat the call
+            with start_row = _meta.next_start_row until it is null.
         search_type: "web" | "image" | "video" | "news".
-        country: ISO-3166 alpha-3 (e.g. "esp", "mex", "arg") to filter
-            results to a single market. Critical for multi-region post-
-            migration audits ("did I lose LATAM?"). Lowercased automatically.
-        device: "DESKTOP" | "MOBILE" | "TABLET" filter.
+        country: ISO-3166 alpha-3 filter, e.g. "esp". Lowercased automatically.
+        device: "DESKTOP" | "MOBILE" | "TABLET".
+
+    Google returns at most 50,000 rows a day per search type and omits some
+    rows for privacy. For the fullest data, query one day at a time.
+    response_too_large: lower row_limit or narrow the dates.
     """
+    _validate_paging_arguments(start_row, row_limit)
+    row_limit = min(row_limit, 25_000)
     filters: list[dict] = []
     if country:
         filters.append({
@@ -79,6 +96,7 @@ def search_analytics(
         end_date,
         dimensions=dimensions or [],
         row_limit=row_limit,
+        start_row=start_row,
         search_type=search_type,
         dimension_filter_groups=dim_filter_groups,
     )
@@ -87,7 +105,13 @@ def search_analytics(
         source="webmasters.searchanalytics.query",
         site_url=site_url,
         period={"start": start_date, "end": end_date},
-        extra={"filters": {"country": country, "device": device}},
+        extra={
+            "filters": {"country": country, "device": device},
+            "start_row": start_row,
+            "row_limit": row_limit,
+            "rows_returned": len(rows),
+            "next_start_row": start_row + len(rows) if len(rows) == row_limit else None,
+        },
     )
 
 

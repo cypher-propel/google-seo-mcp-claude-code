@@ -1,0 +1,198 @@
+# Integration status
+
+## P9 — ISSUES_FOUND; close-out changes verified
+
+Readiness PASS for the bounded package under approved PRD-v5, Direct / Production
+internal service; branch chore/close-out from e8807a1, two-hour budget. Completed
+repository cleanup and redacted PRD filing (Phase 6), candidate-only transport
+diagnosis (FR-7) and full regression verification (AC-5.4). Only documentation and
+two file removals change; application/tests/scripts/build recipes are unchanged.
+
+Filed [the public PRD](docs/planning/v1/PRD.md). Removed tracked ORIGIN.md and
+unused deploy/image-build/google_seo_mcp-0.8.5-py3-none-any.whl. The Dockerfile
+already builds from current source. Local ignored worktree custody remains.
+Full source suite: 5,166 passed, 1 intentional installed-runtime skip, zero
+failures/errors in 629.40 seconds. That exact identity passes separately; all
+5,167 full-suite identities have passing execution. All 86 existing qualified
+installed application/data members equal this branch. Counts are not summed.
+
+[Transport diagnosis](docs/mcp-transport-diagnostics.md): SDK initialize/list/ping
+succeeds; GET stream 200, DELETE 405 and stale-session POST 200. Unsupported
+version POST returns 400, but the historical requests' method/route/cause remain
+unverified. DR-P9-01 requests a small separately scoped diagnostic follow-up;
+no client-impacting fault or harmless explanation is established.
+DR-P9-02 requests separate sanitization/disposition of inherited client markers
+in legacy docs/scripts/tests; P9 adds none. See [decisions](DECISIONS.md).
+
+No production change, image build, server-code change, merge, force push or
+branch deletion. Production/new-candidate IDs/images/start times remain unchanged
+and healthy; candidate-only synthetic authentication fixture removed/read back.
+No live GitHub/Google calls. No consumer skill/package update or reconnect needed.
+Coordinator reviews out/P9-pr-description.md with base feat/gsc-team-integration,
+resolves the two findings and owns Phase 6 merge/equivalence/closure. Prior
+acceptance records and the independent P10 disposition are not re-certified here.
+Local report/evidence: out/P9-report.md, P9-test-summary.json, P9-full.{log,xml},
+P9-runtime.{log,xml}, P9-candidate-probe.json, P9-readback.json, P9-public-audit.json.
+Task-owned worktree/test roots handed off through 2026-12-21; no runtime logs in Git.
+
+
+## P8 — registration compatibility PASS; ready for Coordinator review
+
+Readiness PASS: CEO-approved PRD-v5 FR-7 / AC-7.7; Direct / Production internal
+service. Coordinator dispatch from integration 3cb1d66, branch feat/dcr-compat;
+two-hour budget. Reproduced confidential-method and claudeai-scope registration
+400s offline before changes. Completed compatibility, safe refusal audits, offline
+regressions and candidate qualification. No production change authorized or made.
+
+Source implementation 74cceeb: full source suite 5,166 passed / one deliberate
+installed-wheel qualification skip, 580.11 seconds; that exact case passes
+separately against the candidate wheel. Focused suite 191 passed; installed-wheel
+OAuth/hosted-GSC/integration subset 171 passed. Overlapping subsets are not added.
+Public/confidential clients, unknown scopes to actual tools, every-client login
+gate, secret/method binding and hash-only durable storage, exact redirect, PKCE,
+resource/replay/refresh and private route/reason audit tests pass offline.
+
+Candidate: all five dispatched registration bodies plus Basic return 201;
+confidential missing/wrong secrets 401; non-Claude redirect 400; 401 MCP challenge
+and bearer gsc_list_sites pass. All 86 application members and 74 locked dependencies
+match. Production and every sibling ID/image/start remain unchanged and healthy.
+Only p4-cand-new is recreated, using its existing isolated OAuth volume. No live
+GitHub OAuth, merge, PR creation, consumer/profile/gateway or dependency change.
+
+Final immutable image/head, complete-suite and candidate receipts, limitations,
+release delta and PR copy: /home/propel/work/google-seo-large-queries/out/P8-report.md.
+This documentation-only close-out preserves all tested application/test/build bytes;
+the exact pushed head is rebuilt and read back on the authorized candidate.
+Coordinator owns review/promotion under the existing CEO release approval; actual
+Claude Desktop AC-7.7 and signed-in continuity remain post-promotion checks.
+No consumer skill/package update; reconnect the failed connector after promotion.
+Task artifacts/worktree are handed off through 2026-12-21. No open decision request.
+
+## P7 — sign-in correction: source acceptance PASS
+
+Readiness PASS: approved PRD-v5 FR-7, Direct / Production internal service;
+base bb79dd6, branch feat/oauth-allowlist-dcr, four-hour budget. CEO decision
+record_14e4fa819f8e447b supersedes the historical shared-client-only gate below.
+
+Implementation d9661a0 plus exact configuration-field census correction ad16b20:
+full suite **5,089 passed, 1 intentional runtime skip**, zero failures/errors;
+that exact skipped identity passes separately against the installed candidate
+wheel. Installed-wheel OAuth/paging subset **103 passed**; focused OAuth **68
+passed**. All 5,090 current unique identities have passing execution across runs;
+overlapping subsets are not summed. Source/build inputs remain unchanged by this
+status-only handoff. No new runtime dependency or build-file change.
+
+SDK public DCR, sole Claude redirect, every-client callback allowlist and fail-closed
+empty/missing configuration pass offline with fake GitHub. Team secrets remain
+required; client binding, PKCE, resource checks and refresh rotation remain. The
+candidate proves DCR metadata/registration/refusal/challenge and bearer gsc_list_sites.
+Immutable final image/build/readback receipts, counts and release instructions:
+/home/propel/work/google-seo-large-queries/out/P7-report.md and P7-promotion.md.
+
+Only p4-cand-new is replaced; production and p4-cand-old remain unchanged. No
+live GitHub OAuth, main merge, PR creation, profile/gateway or production change.
+AC-7.7 and real signed-in AC-7.5 continuity remain CEO post-promotion checks.
+No open implementation decision request. Coordinator opens/reviews the PR with
+base feat/gsc-team-integration and obtains release approval. No consumer skill/
+package update; reconnect the failed Claude connector to refresh OAuth metadata.
+Task-owned validation artifacts and candidate custody are handed off through
+2026-12-21; original P4 state/custody retain their existing Coordinator expiry.
+
+## P4b — staging gaps PASS; promotion custody handoff unresolved
+
+The approved before/after comparison returns 2,099 identical ordered rows.
+The one-day paging case returns 5,000 unique keys and directly observed batches
+(offset/requested/returned) 0/5,000/5,000 then 5,000/5,000/0. The two-day case
+returns 7,977 unique keys, with batches 0/5,000/5,000 then 5,000/5,000/2,977.
+Both Majestic audit records report `google_requests=6`; that counter includes
+Google routing/discovery sends and is not just the two analytics batches.
+
+This package changes documentation only. The runbook now names the approved
+`service-credentials` / `prod` / `/google-seo-mcp` OAuth custody, vault-first
+team-pair generation and root-owned protected materialization. Historical Bing
+instructions are untouched; their nonexistent `cypher` project needs a separate
+operator correction. No product code, tests, dependencies or image changed.
+
+Release is still gated on an identified approved materializer, verified exact
+folder-scoped reader and root installation path, protected-main/source-image
+qualification and CEO approval. Historical `cypher-agent` Bing approval is not
+proof of the new folder grant. No secret value was read from the vault. AC-7.5
+live signed-in continuity follows AC-7.7 on production, per the Coordinator.
+
+Report and executable nonsecret release procedure:
+`/home/propel/work/google-seo-large-queries/out/P4b-report.md` and
+`P4b-promotion.md`. Evidence: `p4b-summary.json`, `p4b-batch-audit.json` and the
+private per-call responses in the same directory. Both candidates remain healthy
+on their unchanged images; the temporary test observer was removed and original
+launch restored. Production ID/image/start stayed unchanged and healthy. No new
+full-suite run is claimed; accepted PI tests and P4 audit disposition carry forward.
+No consumer skill/package update; approved promotion changes the image/metadata.
+
+## PI — PASS, integration ready for Coordinator review
+
+Verified implementation: `3ddbdabb74bde177a168c0f2f86b125526349bea`. Real merge commits: `b858380` (P2) then `3ddbdab` (P3); both accepted tips are ancestors. Only `feat/gsc-team-integration` is pushed; main remains `36f6ba8`.
+
+- Complete merged suite: **5,064 passed, 1 skipped**, zero failures/errors, 599.09 seconds. The exact skipped installed-runtime inventory case passes separately. All 5,065 collected identities have passing execution across the runs; overlapping subsets are not added to the total.
+- Installed-wheel subset: **78 passed** (43 OAuth, 34 P2 hosted-path, one PI cross-feature case), zero skips/failures. All 86 installed application files match merged source; Python 3.12.13, MCP 1.30.0, unchanged runtime lock.
+- New PI test signs in through offline GitHub responses, makes two multi-batch GSC paging calls through actual HTTP admission/SDK/router/guarded transport, and checks exact per-call counts and `github:invented-person` audits in the actual safe sink. One shared counter object, no cumulative leakage.
+- Eight conflicted files resolved without dropping behavior or weakening tests. One audit code union and one counter owner (`consumer_auth`); P2 output scanning/error propagation and P3 OAuth admission/routes/buckets remain.
+- GitHub reports zero check runs/status contexts (empty combined pending), not hosted CI success. No workflow is declared. One inherited Starlette TestClient deprecation warning. No open decision request.
+
+Evidence: `/home/propel/work/google-seo-large-queries/out/PI-report.md`, `PI-test-summary.json`, `PI-full.{log,xml}`, `PI-wheel.{log,xml}`, `PI-runtime.{log,xml}`, and `PI-installed-provenance.json`. PR description: `PI-pr-description.md`; explicitly supersedes PRs #12 and #13. Final documentation commit does not change tested code/tests/build inputs.
+
+Next: Coordinator opens/reviews the integration PR, then dispatches Phase 4. No production/container/live Google/live GitHub OAuth checks were run; staging, real sign-in, Windows and promotion acceptance remain later phases. No consumer skill update; rebuild the server package/image for authorized staging and refresh cached tool metadata at approved promotion. Worktree retained per dispatch; task validation artifacts handed off with expiry 2026-12-21.
+
+## PI — plan and readiness
+
+Readiness PASS for this bounded Direct / Production internal service package: approved PRD-v4 and accepted P2/P3 branches. No new scope or deployment authority.
+
+Plan (four-hour budget): merge P2 then P3 preserving history; unify counter and audit schema while retaining all paging/OAuth controls (AC-1–6, AC-11, offline AC-7); add OAuth-user paging/audit coverage; run complete source suite with executable task-owned basetemp plus installed-wheel OAuth and hosted paging; push only the integration branch and hand off evidence. Live staging/production checks are excluded.
+
+Historical package results follow; the PI result above is the current integration state.
+
+# P2 — PASS, ready for Coordinator review
+
+P2 implements PRD-v4 FR-1–FR-6 and FR-11 on `feat/gsc-large-queries`, from `36f6ba8f583a936c1c18b64922d17248a3f14cb7`. Direct / Production internal service. Readiness PASS: CEO Option A (`record_32ed6e613e91405c`) resolves P1's aggregate admission gap.
+
+## Verified result
+
+- Full suite on implementation `a75aca0e3d9eec65a90a636e232bf20e86eb8837`: **5,020 passed, 1 skipped**, zero failures/errors. All 4,881 existing cases and 140 new P2 cases were included. The inherited skip requires a separately qualified production-wheel interpreter; no wheel/image qualification is claimed here.
+- All 23 P2 exit criteria pass: AC-1.1–1.4, 2.1–2.2, 3.1–3.3, 4.1–4.4, 5.1–5.4, 6.1 (unit), 11.1–11.5.
+- Actual hosted `gsc_search_analytics` returns 25,000 rows with output over 2 MiB. Actual `gsc_quick_wins` returns 60,000 rows and stops at 250,000 of 300,000 available rows. Real handlers, SDK, property/account executors and guarded transport run; the final HTTP adapter is fake.
+- Safe errors, full credential scanning, unchanged per-response bounds, strict paging and validated audit fields are pinned by tests. No open decision request.
+
+## Evidence and handoff
+
+Full report and PR description: `/home/propel/work/google-seo-large-queries/out/P2-report.md` and `P2-pr-description.md`. Machine evidence: `P2-release-suite.log` and `P2-release-suite.xml` in that directory. Python 3.12.13, MCP 1.30.0, production locked dependencies plus scoped test extras. Use an executable task-owned `pytest --basetemp` if `/tmp` is `noexec`.
+
+Architecture and numeric-limit audit: `docs/gsc-large-queries.md`. Decisions and failed-proof corrections: `DECISIONS.md`.
+
+Coordinator opens/reviews the PR and resolves P3 overlap; do not merge from P2. No production change, live Google calls, production-host build/container, new runtime dependency or consumer/profile change. Live property, schema, timing and memory checks remain Phase 4. Release must rebuild the package/image; consumers should refresh cached tool metadata after promotion. No consumer skill update is required.
+
+# Project status
+
+## P3 — team access: offline build complete
+
+FR-7/FR-8 are ready for Coordinator pull-request review on `feat/team-access-oauth`.
+No merge or production deployment has occurred. The base remains `36f6ba8`.
+
+- AC-7.1, AC-7.2, AC-7.4 and AC-7.6 pass offline with fake GitHub responses.
+- AC-7.3 bearer authentication/SDK behavior passes offline with invented credentials;
+  the live incumbent connection is not certified by these tests.
+- The full existing suite passed 4,922 tests with one installed-runtime qualification
+  skip. That exact case passed separately. The final test-only PKCE addendum passed
+  in the 43-case installed OAuth subset. All 4,924 final collected case identities
+  have a passing execution across these runs; overlapping subsets are not summed.
+- All 86 application source/data files match the installed wheel. Failed setup and
+  preliminary qualification attempts are retained outside the repository, not passes.
+- The approved 52-tool production manifest, bearer registry and provider controls
+  remain. No new runtime dependency or framework migration was introduced.
+- The accepted build/release procedure and personal-key lifecycle are installed in
+  [the production runbook](docs/production-runbook.md), along with OAuth custody,
+  configuration, exact callbacks and isolated state-volume preparation.
+
+Next: the Coordinator opens/reviews the PR and reconciles the parallel large-query
+branch. The operator prepares the two distinct credential pairs and candidate state;
+real container recreation, ingress, live connector and Windows acceptance remain at
+Phases 4/5. No consumer skill/configuration update is required for existing bearer
+users. The server image must still be built and qualified under separate authority.
