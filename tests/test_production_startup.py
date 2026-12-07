@@ -142,7 +142,8 @@ def test_hosted_composition_overrides_debug_without_provider_or_listener(clean_e
     records = [json.loads(line) for line in result.stderr.splitlines()]
     assert len(records) == 1
     audit = records[0]
-    assert set(audit) == {'request_id', 'consumer', 'tool', 'outcome', 'duration_ms'}
+    assert set(audit) == {'request_id', 'consumer', 'tool', 'outcome', 'duration_ms', 'code', 'google_requests'}
+    assert audit['code'] == 'tool_not_allowed' and audit['google_requests'] == 0
     assert re.fullmatch('[0-9a-f]{32}', audit['request_id'])
     assert audit['consumer'] == 'startup-consumer'
     assert audit['tool'] == 'denied'

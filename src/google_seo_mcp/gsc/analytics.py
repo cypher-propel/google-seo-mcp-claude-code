@@ -3,9 +3,19 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Mapping
 from typing import Any
 
 from googleapiclient.errors import HttpError
+
+from ..google_accounts.models import GoogleAccountError, validate_gsc_assembled_rows
+
+
+def _validate_paging_arguments(start_row: int, row_limit: int) -> None:
+    if type(start_row) is not int or start_row < 0:
+        raise GoogleAccountError("invalid_tool_arguments")
+    if type(row_limit) is not int or row_limit < 1:
+        raise GoogleAccountError("invalid_tool_arguments")
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +61,7 @@ def query_search_analytics(
     dimensions: list[str] | None = None,
     dimension_filter_groups: list[dict] | None = None,
     row_limit: int = 25000,
+    start_row: int = 0,
     data_state: str = "all",
     search_type: str = "web",
     fetch_all: bool = False,
@@ -60,32 +71,48 @@ def query_search_analytics(
     `data_state="all"` matches the GSC dashboard (includes fresh data); use
     `"final"` to match historical reports.
     """
+    _validate_paging_arguments(start_row, row_limit)
+    max_rows = 250_000 if fetch_all else min(row_limit, 25_000)
+    batch_size = 5_000
     body: dict[str, Any] = {
         "startDate": start_date,
         "endDate": end_date,
         "dimensions": dimensions or [],
         "type": search_type,
         "dataState": data_state,
-        "rowLimit": min(row_limit, 25000),
     }
     if dimension_filter_groups:
         body["dimensionFilterGroups"] = dimension_filter_groups
 
     rows: list[dict] = []
-    start_row = 0
-    while True:
-        body["startRow"] = start_row
+    while len(rows) < max_rows:
+        requested = min(batch_size, max_rows - len(rows))
+        body["startRow"] = start_row + len(rows)
+        body["rowLimit"] = requested
         try:
             resp = webmasters.searchanalytics().query(siteUrl=site_url, body=body).execute()
+        except GoogleAccountError as exc:
+            if exc.code != "response_too_large" or requested <= 500:
+                raise
+            # A retry never advances the offset or grows a small remainder.
+            batch_size = max(500, requested // 2)
+            continue
         except HttpError as e:
+            if e.resp is not None and e.resp.status in (403, 404):
+                raise GoogleAccountError("site_denied") from None
             raise _humanize_error(e, site_url) from None
+        if not isinstance(resp, Mapping):
+            raise GoogleAccountError("agency_discovery_incomplete")
         page = resp.get("rows", [])
+        if type(page) is not list or any(not isinstance(row, Mapping) for row in page):
+            raise GoogleAccountError("agency_discovery_incomplete")
+        if len(page) > requested:
+            raise GoogleAccountError("response_too_large")
+        # The transport checks hosted responses. Validate row shape/types/depth
+        # here too, so legacy SDK callers cannot bypass assembled-row admission.
+        validate_gsc_assembled_rows(page, max_rows=25_000)
         rows.extend(page)
-        if not fetch_all or len(page) < body["rowLimit"]:
-            break
-        start_row += body["rowLimit"]
-        if start_row >= 250_000:
-            log.warning("Hit 250k row safety cap on %s", site_url)
+        if len(page) < requested:
             break
 
     return rows

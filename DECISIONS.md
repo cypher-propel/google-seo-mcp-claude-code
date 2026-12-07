@@ -1,0 +1,27 @@
+# Decisions — P2
+
+## Approved GSC aggregate admission
+
+PRD-v4, CEO Option A (`record_32ed6e613e91405c`), supersedes P1 R11. Individual Google responses retain transport/wire/depth/reflection/deadline checks. Only the trusted Search Console paging helper uses separate assembled-row admission, at 25,000 rows per call or 250,000 for internal `fetch_all`.
+
+The router exposes a distinct paging method, but delegates through the existing execution path. Fresh property membership, credential generation, identity locking and deadline checks still apply. Normal Google operations retain whole-result admission. Hosted outgoing chunk scanning is enabled by request-local evidence that the real GSC paging executor succeeded, not by the tool name or a caller argument.
+
+## Scanner execution cost
+
+Initial real hosted integration exceeded the unchanged deadline because identical lexical origins were repeatedly decoded. Options considered: cache completed identical checks; use compact cap-test rows while independently testing long output; or report large-cap acceptance blocked. Selected: bounded request-local/credential-local completed-check caching and compact cap fixtures, retaining distinct hosted >2 MiB and encoded boundary-reflection tests. No persistent caches or changed scanner rejection thresholds. Coordinator reviews this choice with the branch.
+
+## Verification corrections, without weaker controls
+
+The first complete run exposed 28 executable-fixture failures on `/tmp` mounted `noexec`, three stale audit-field assertions, and two registration-compatibility assertions. Use an executable task-owned `--basetemp` under `work/`; do not change executable admission or install Docker/audit tools. Extend the remaining audit-field census explicitly. Inspection of the pinned MCP SDK showed its pre-parser retains scalar JSON strings, so `StrictInt` already enforces the paging contract; remove the unnecessary metadata override and preserve incumbent list pre-parsing. The original registration tests pass unchanged. All 198 focused correction/hosted checks pass before the final complete rerun.
+
+## Encoded-origin alignment
+
+The final scan review reproduced an encoded-origin boundary escape: a base64 origin longer than one piece could have an invalid one-character tail at the correct decoding alignment. The red test missed its planted synthetic credential. Scan each bounded piece both whole and one character shorter; all ten long-output/alignment cases then pass, without changing individual-response limits or decoder budgets. The safe single-long-origin case still succeeds. This is an FR-11 credential-detection defect fixed in scope, not a new requirement.
+
+## Public source and work isolation
+
+No raw PRD is committed because it contains real client identifiers, forbidden in this public repository. The approved local PRD remains the contract; this redacted record gives takeover context. No new runtime dependency is introduced. The P3 working tree remains outside P2's write scope. Coordinator owns merge overlap, PR creation/review, and subsequent staging.
+
+## Final qualification
+
+Implementation a75aca0e3d9eec65a90a636e232bf20e86eb8837 passed the complete suite: 5,020 passed, one inherited production-wheel qualification skip, zero failures/errors. The executable task-owned pytest base directory fixes the environment issue without changing production checks. All 140 P2 cases and all 4,881 existing cases were included. No open decision request; live staging and promotion remain outside P2.

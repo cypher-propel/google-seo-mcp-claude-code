@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import threading
+from contextvars import ContextVar, copy_context
 from functools import wraps
 from urllib.parse import unquote
 from collections.abc import Callable
@@ -41,8 +42,35 @@ from googleapiclient.errors import HttpError
 from .models import (
     ACCOUNT_IDS, GOOGLE_SCOPES, TOKEN_URI, GoogleAccountError, GoogleRequestDeadline,
     GoogleSdkClients, GoogleAccountId, GoogleCredentialGeneration, validate_google_wire,
+    validate_gsc_assembled_rows,
 )
 from .protocols import IGoogleCredentialLoader, GoogleSdkOperation, T
+
+
+# Mutable request-local cells survive both anyio and native-worker context copies.
+google_request_count: ContextVar[list[int] | None] = ContextVar("google_request_count", default=None)
+gsc_paging_used: ContextVar[list[bool] | None] = ContextVar("gsc_paging_used", default=None)
+
+
+class _GscPagingOperation:
+    def __init__(self, operation, max_rows):
+        self.operation, self.max_rows = operation, max_rows
+
+    def __call__(self, sdk):
+        return self.operation(sdk)
+
+
+def execute_gsc_paging(executor, operation, *, max_rows=25000):
+    """Method implementation for the property executor, retaining its admission.
+
+    The routing executor must expose this as execute_gsc_paging; never bypass its
+    execute method (fresh membership, generation, deadline and property lock).
+    """
+    if executor.provider != "gsc":
+        raise GoogleAccountError("site_denied")
+    if type(max_rows) is not int or not (1 <= max_rows <= 25000 or max_rows == 250000):
+        raise GoogleAccountError("invalid_tool_arguments")
+    return executor.execute(_GscPagingOperation(operation, max_rows))
 
 
 def _failure(code="agency_discovery_incomplete", state="provider_unavailable"):
@@ -106,20 +134,27 @@ def _no_constant(value):
     raise _failure()
 
 
-def _private(value, credentials):
+def _private(value, credentials, *, _cache=None):
     """Reject credential reflection before SDK parsing or callback egress."""
     if credentials is None:
         return
+    # Cache only completed checks for this credential and this invocation.
+    # Repeated words/field names must not multiply the lexical decoding work.
+    if _cache is None:
+        _cache = (set(), set())
+    checked_strings, checked_origins = _cache
     if type(value) is not str:
         if type(value) is dict:
             for key, item in value.items():
-                _private(key, credentials)
-                _private(item, credentials)
+                _private(key, credentials, _cache=_cache)
+                _private(item, credentials, _cache=_cache)
         elif type(value) is list:
             for item in value:
-                _private(item, credentials)
+                _private(item, credentials, _cache=_cache)
         return
     text = value
+    if text in checked_strings:
+        return
     secrets = (credentials.client_secret, credentials.refresh_token, getattr(credentials, "token", None))
     variants = []
     for secret in secrets:
@@ -155,6 +190,8 @@ def _private(value, credentials):
     for form in decoded_forms(text):
         for match in token_pattern.finditer(form):
             origin = match[0]
+            if origin in checked_origins:
+                continue
             scale = max(64, len(origin))
             pending, admitted = [(origin, 0)], {origin}
             retained, work = len(origin), 128 * scale
@@ -190,6 +227,58 @@ def _private(value, credentials):
                                 admitted.add(nested)
                                 retained += len(nested)
                                 pending.append((nested, depth + 1))
+            if len(checked_origins) < 4096 and len(origin) <= 4096:
+                checked_origins.add(origin)
+    if len(checked_strings) < 4096 and len(text) <= 4096:
+        checked_strings.add(text)
+
+
+def _private_gsc_output(value, credential):
+    """Scan assembled GSC egress in bounded overlapping pieces.
+
+    Repeated identical strings share a request-local scan result. The cache is
+    bounded and discarded after this credential scan; it never crosses calls.
+    """
+    if credential is None:
+        return
+    lexical_cache = (set(), set())
+    seen = lexical_cache[0]
+
+    def scan(item):
+        if type(item) is dict:
+            for key, child in item.items():
+                scan(key)
+                scan(child)
+        elif type(item) is list:
+            for child in item:
+                scan(child)
+        elif type(item) is str:
+            if item in seen:
+                return
+            if len(item) > 2097152:
+                # Preserve complete encoding-origin alignment and all existing
+                # lexical frontier limits, even across a window boundary.
+                origins = r"[A-Za-z0-9+/_=%&;#\\-]{4,}"
+                for match in re.finditer(origins, item):
+                    # Short origins fit wholly in an overlapping piece. Only
+                    # intermediate origins need a separate complete scan.
+                    # Larger runs still use bounded windows; the scanner tries
+                    # both hex and all four base64 alignments in every window.
+                    if 1048576 < match.end() - match.start() <= 2097152:
+                        _private(match[0], credential, _cache=lexical_cache)
+                for start in range(0, len(item), 1048576):
+                    piece = item[start:start + 2097152]
+                    _private(piece, credential, _cache=lexical_cache)
+                    # A clipped base64 origin can have an undecodable one-char
+                    # tail at its correct start alignment. One shorter piece
+                    # supplies a valid tail without raising the scanner bound.
+                    _private(piece[:-1], credential, _cache=lexical_cache)
+            else:
+                _private(item, credential, _cache=lexical_cache)
+            if len(seen) < 4096 and len(item) <= 4096:
+                seen.add(item)
+
+    scan(value)
 
 
 def _allowed(method: str, url: str) -> bool:
@@ -318,6 +407,9 @@ class _Session(requests.Session):
             self._credentials.apply(request.headers)
         timeout = self._gate()
         kwargs.update(timeout=timeout, allow_redirects=False, stream=True, proxies={})
+        counter = google_request_count.get()
+        if counter is not None:
+            counter[0] += 1
         response = super().send(request, **kwargs)
         primary = None
         try:
@@ -329,7 +421,7 @@ class _Session(requests.Session):
                 self._gate()
                 size += len(chunk)
                 if size > 2097152:
-                    raise _failure()
+                    raise _failure("response_too_large")
                 chunks.append(chunk)
             response._content = b"".join(chunks)
             response._content_consumed = True
@@ -655,7 +747,8 @@ class GoogleAccountClients:
                     if primary is None or (isinstance(primary, Exception) and not isinstance(error, Exception)):
                         outcome[:] = [(False, _failure() if isinstance(error, Exception) else error)]
         try:
-            worker = threading.Thread(target=run, name="google-account-operation", daemon=True)
+            context = copy_context()
+            worker = threading.Thread(target=lambda: context.run(run), name="google-account-operation", daemon=True)
             worker.start()
             worker.join(deadline.remaining())
             if worker.is_alive():
@@ -727,8 +820,17 @@ class GoogleAccountClients:
             bundle.cancel = cancel
             bundle.refresh()
             bundle.gate()
-            result = validate_google_wire(operation(bundle.sdk))
-            self.protect(result)
+            raw_result = operation(bundle.sdk)
+            if type(operation) is _GscPagingOperation:
+                result = validate_gsc_assembled_rows(raw_result, max_rows=operation.max_rows)
+                for credential in self.scan_credentials():
+                    _private_gsc_output(result, credential)
+                used = gsc_paging_used.get()
+                if used is not None:
+                    used[0] = True
+            else:
+                result = validate_google_wire(raw_result)
+                self.protect(result)
             bundle.gate()
             completed = True
         except GoogleAccountError as error:

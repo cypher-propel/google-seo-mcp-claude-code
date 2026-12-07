@@ -33,6 +33,14 @@ Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", 
 # controlled request/tool emitters use this; arbitrary Python code is trusted.
 _HOSTED_AUDIT_MARKER = object()
 
+_AUDIT_CODES = frozenset({
+    "agency_discovery_incomplete", "response_too_large", "site_denied",
+    "deadline_exceeded", "credentials_missing", "credentials_invalid",
+    "credentials_changed", "vendor_unavailable", "google_client_unavailable",
+    "provider_unavailable", "invalid_tool_arguments", "tool_not_allowed",
+    "provider_not_configured", "invalid_request", "provider_error",
+})
+
 
 @lru_cache(maxsize=1)
 def _audit_tool_names() -> frozenset[str]:
@@ -78,6 +86,16 @@ def _bounded_audit_payload(payload: dict) -> dict | None:
     }
     if "status" in payload:
         safe["status"] = status
+    if "code" in payload:
+        code = payload["code"]
+        if code is not None and (type(code) is not str or code not in _AUDIT_CODES):
+            return None
+        safe["code"] = code
+    if "google_requests" in payload:
+        count = payload["google_requests"]
+        if type(count) is not int or not 0 <= count <= 2**63 - 1:
+            return None
+        safe["google_requests"] = count
     return safe
 
 

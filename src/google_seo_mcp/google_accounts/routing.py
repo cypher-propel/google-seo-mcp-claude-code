@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import threading
 
-from .clients import _safe_boundary
+from .clients import _safe_boundary, execute_gsc_paging
 from .discovery import GSC_READ_PERMISSIONS, valid_gsc_id
 from .models import ACCOUNT_IDS, GoogleAccountError, GoogleRequestDeadline
 from .protocols import GooglePropertyExecutor, GoogleSdkOperation, T
@@ -45,6 +45,8 @@ def _eligible(snapshot, provider, property_id):
 
 
 class _Executor:
+    execute_gsc_paging = execute_gsc_paging
+
     def __init__(self, router, provider, property_id, account_id, generation, deadline):
         self._router = router
         self._binding = (provider, property_id, account_id, generation, deadline)
