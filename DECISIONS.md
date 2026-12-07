@@ -1,5 +1,36 @@
 # Decisions — integration
 
+## P4b — Coordinator disposition and documentation boundary
+
+Apply `record_559b8b10b7354169`: use the explicitly approved domain selector for
+AC-1.8; prove the empty second analytics batch for AC-3.5; carry the accepted
+shared-image audit disposition; run real AC-7.5 continuity after AC-7.7 in Phase 5.
+No product fix or extra Google business call is authorized in P4b.
+
+Use a temporary candidate-only Python line observer to emit offset/requested/
+returned cardinalities after real guarded SDK responses. Do not alter installed
+code, response handling or security checks. Restore the original launch and
+remove the observer after collecting the four authorized hosted reads. Both
+candidates remain running; their plaintext test tokens exist only in the caller
+process and only hashes persist.
+
+Correct current OAuth custody instructions to `service-credentials` / `prod` /
+`/google-seo-mcp`; no current OAuth-specific `cypher` project reference existed,
+so add the missing authoritative location and vault-first team generation order.
+Keep historical Bing paragraphs byte-identical. Their `cypher` project cannot
+be a valid current retrieval target; the actual Bing location is unverified and
+must not be inferred from OAuth custody.
+
+No approved executable materializer/target-folder reader was established.
+Considered: invent a new injector; borrow a broader identity or Docker host
+access; retain the explicit operator handoff and finish independent work.
+Choose the third: it respects credential custody and does not hold up the live
+paging proof or documentation push. The Coordinator obtains the existing helper,
+its exact machine identity and the CEO/vault administrator's scoped read grant
+(if absent), plus the root-capable production installation step. Historical
+`cypher-agent` approval alone is insufficient; current folder access is
+unverified, not a proven denial. No grant or secret value was changed/read.
+
 ## PI — preserve both packages
 
 Own the single Google request ContextVar in consumer_auth; clients re-exports that same object for existing callers. Count once immediately before each admitted requests transport send. Keep P2's one set/reset pair and paging context; remove P3's duplicate reset. Use one SAFE_AUDIT_CODES union, including credentials_changed, and P2's 0–2**63-1 integer audit envelope (an audit scalar bound, not permission to send that many requests). Retain P2 safe errors/piecewise output scanning and all P3 admission/routes/buckets. Preserve stricter P3 audit value assertions; no existing test is weakened. Keep both historical project records below.

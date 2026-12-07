@@ -86,13 +86,34 @@ existing protected read-only `/run/secrets` mount. Do not put real client identi
 secrets, GitHub logins or client domains into Git, examples or qualification copy.
 No GitHub access token is retained or accepted as an MCP bearer token.
 
-Create these four secret-store names through the operator path (they are not
-runtime value-bearing environment settings): `GOOGLE_SEO_GITHUB_CLIENT_ID` and
-`GOOGLE_SEO_GITHUB_CLIENT_SECRET` populate `github-oauth-app.json`;
-`GOOGLE_SEO_TEAM_CLIENT_ID` and `GOOGLE_SEO_TEAM_CLIENT_SECRET` populate
-`team-oauth-client.json`. Keep files root/service-owned, regular, single-link,
-no symlinks, service-readable and protected (for example root:10001, mode 0640,
-with the existing protected parent directory). The runtime reads paths only.
+The authoritative OAuth vault location is Infisical project `service-credentials`,
+environment `prod`, folder `/google-seo-mcp` (CEO, 2026-12-07). There is no
+Infisical project `cypher`. This location applies to this section's two OAuth
+pairs, not to the historical Bing custody instructions below.
+
+The CEO has enrolled `GOOGLE_SEO_GITHUB_CLIENT_ID` and
+`GOOGLE_SEO_GITHUB_CLIENT_SECRET` there; the approved operator materializes them
+as `github-oauth-app.json`. At release, generate a separate cryptographically
+random `GOOGLE_SEO_TEAM_CLIENT_ID` / `GOOGLE_SEO_TEAM_CLIENT_SECRET` pair through
+the approved operator path into that same vault folder **first**, then materialize
+it as `team-oauth-client.json`. Never print either pair or pass values on a command
+line. These names are not runtime value-bearing environment settings.
+
+Write both documents into `/home/propel/google-seo-secrets-oauth`, mounted
+read-only at `/run/secrets`. Keep that directory `10001:10001`, mode `0700`, and
+both documents root:10001, mode `0640`, regular, single-link and not symlinks.
+The runtime reads paths only. Root is needed for protected host-directory traversal
+and atomic installation/chown; do not loosen directory permissions or run the
+service as root. Verify ownership, mode, strict two-field JSON shape and service
+UID readability without showing contents, lengths, hashes or values.
+
+Before retrieval, verify that the existing approved materializing identity can
+read these four names at `service-credentials` / `prod` / `/google-seo-mcp`.
+The historical `cypher-agent` Bing authorization does not establish this grant.
+If no approved helper and folder-scoped reader are established, stop and ask the
+Coordinator to obtain the CEO/vault administrator's approval for that exact read
+scope and the production operator's root installation step. Do not build a new
+injector, borrow another identity or fetch values to test access.
 
 1. Have the CEO create the GitHub OAuth App with the exact **upstream** callback
    `https://google-seo.mcp.propel.marketing/auth/callback`. This is not Claude's

@@ -1,5 +1,35 @@
 # Integration status
 
+## P4b — staging gaps PASS; promotion custody handoff unresolved
+
+The approved before/after comparison returns 2,099 identical ordered rows.
+The one-day paging case returns 5,000 unique keys and directly observed batches
+(offset/requested/returned) 0/5,000/5,000 then 5,000/5,000/0. The two-day case
+returns 7,977 unique keys, with batches 0/5,000/5,000 then 5,000/5,000/2,977.
+Both Majestic audit records report `google_requests=6`; that counter includes
+Google routing/discovery sends and is not just the two analytics batches.
+
+This package changes documentation only. The runbook now names the approved
+`service-credentials` / `prod` / `/google-seo-mcp` OAuth custody, vault-first
+team-pair generation and root-owned protected materialization. Historical Bing
+instructions are untouched; their nonexistent `cypher` project needs a separate
+operator correction. No product code, tests, dependencies or image changed.
+
+Release is still gated on an identified approved materializer, verified exact
+folder-scoped reader and root installation path, protected-main/source-image
+qualification and CEO approval. Historical `cypher-agent` Bing approval is not
+proof of the new folder grant. No secret value was read from the vault. AC-7.5
+live signed-in continuity follows AC-7.7 on production, per the Coordinator.
+
+Report and executable nonsecret release procedure:
+`/home/propel/work/google-seo-large-queries/out/P4b-report.md` and
+`P4b-promotion.md`. Evidence: `p4b-summary.json`, `p4b-batch-audit.json` and the
+private per-call responses in the same directory. Both candidates remain healthy
+on their unchanged images; the temporary test observer was removed and original
+launch restored. Production ID/image/start stayed unchanged and healthy. No new
+full-suite run is claimed; accepted PI tests and P4 audit disposition carry forward.
+No consumer skill/package update; approved promotion changes the image/metadata.
+
 ## PI — PASS, integration ready for Coordinator review
 
 Verified implementation: `3ddbdabb74bde177a168c0f2f86b125526349bea`. Real merge commits: `b858380` (P2) then `3ddbdab` (P3); both accepted tips are ancestors. Only `feat/gsc-team-integration` is pushed; main remains `36f6ba8`.
