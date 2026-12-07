@@ -38,6 +38,23 @@ composition, existing approved dependency locks. No new third-party code adopted
 no fresh repo-wide vulnerability or image-feed scan claimed. Only p4-cand-new may
 be replaced; production, p4-cand-old, credentials and agent runtimes stay unchanged.
 
+## P8 — verification and candidate-custody correction
+
+Source full suite and focused acceptance pass; the exact installed-runtime skip
+passes separately and 171 installed-wheel OAuth/GSC/integration cases pass. The
+candidate accepts all dispatched bodies and Basic, enforces confidential secrets,
+logs safe refusal reasons, and runs bearer gsc_list_sites. Final exact-head image
+and full receipts are external in out/P8-report.md, not runtime logs in Git.
+
+The first candidate setup attempted an ordinary copy of prior synthetic credential
+files; their private service-only permissions correctly refused it before any
+container mutation. Do not bypass custody permissions. Preserve the existing
+read-only synthetic mount and OAuth volume; add a separate task-owned hash-registry
+mount. No identity material is read, reminted or exposed. The corrected setup
+passes. An installed-wheel test invocation used the wrong hosted-test filename;
+it collected nothing and is retained as rejected evidence, followed by the passing
+actual module run. Neither setup attempt is counted as acceptance.
+
 ## P7 — approved gate correction (supersedes P3's shared-client-only gate)
 
 Apply CEO decision record_14e4fa819f8e447b / PRD-v5 FR-7: automatic
