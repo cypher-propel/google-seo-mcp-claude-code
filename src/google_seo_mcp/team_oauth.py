@@ -511,6 +511,12 @@ class TeamOAuthProvider:
             params = await self._parameters(request)
             if params.get("resource") != self.resource:
                 return _error("invalid_target")
+            # Check original bytes-as-text before the SDK's URL canonicalization:
+            # equivalent host spellings/default ports are not the registered URI.
+            if (params.get("grant_type") == "authorization_code"
+                    and "redirect_uri" in params
+                    and params.get("redirect_uri") != REDIRECT_URI):
+                return _error()
             if params.get("grant_type") == "authorization_code" and not re.fullmatch(
                 r"[A-Za-z0-9._~-]{43,128}", params.get("code_verifier", "")
             ):

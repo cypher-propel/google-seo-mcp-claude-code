@@ -134,7 +134,9 @@ def test_nonlisted_and_empty_allowlist_refuse_every_client_type(composition, met
 
 @pytest.mark.parametrize('method', METHODS)
 @pytest.mark.parametrize('redirect', [oauth.REDIRECT_URI + '/', oauth.REDIRECT_URI + '?extra=1',
-                                     'https://other.example.test/callback'])
+                                     'https://other.example.test/callback',
+                                     'https://CLAUDE.ai/api/mcp/auth_callback',
+                                     'https://claude.ai:443/api/mcp/auth_callback'])
 def test_redirect_refusal_for_each_method(setup, method, redirect):
     _, browser, _, _, calls = setup
     assert register(browser, token_endpoint_auth_method=method, redirect_uris=[redirect]).status_code == 400
@@ -279,5 +281,8 @@ def test_each_dynamic_method_preserves_pkce_resource_client_binding(setup, metho
     for overrides in ({'code_verifier': 'w' * 64}, {'resource': BASE + '/other'},
                       {'code_verifier': ''}, {'resource': ''}):
         assert browser.post('/token', data=token_data(code, fields) | overrides, headers=headers).status_code == 400
+    missing_redirect = token_data(code, fields)
+    del missing_redirect['redirect_uri']
+    assert browser.post('/token', data=missing_redirect, headers=headers).status_code == 400
     assert redeem(browser, other, code).status_code == 400
     assert redeem(browser, info, code).status_code == 200
