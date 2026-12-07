@@ -1,5 +1,37 @@
 # Decisions — integration
 
+## P11 — current-tree client privacy; no runtime release
+
+Apply the Coordinator’s bounded follow-up under the approved PRD public-source
+privacy control. Replace a client domain and client-name prose with reserved
+examples or generic property descriptions. The wider inventory also found two
+business-property domains in captured PageSpeed data; anonymize those, fixture
+keys and branded asset basenames without changing any audit measurements.
+Keep upstream tool names and agency/provider/third-party service hosts intact.
+
+Retain --pilot compatibility and add --site as its alias. Both require an
+explicit operator value, without a live default. Bind qualification receipt,
+verified discovery and selectors to that exact value. The built-in example
+constant serves synthetic fixtures only. Keep fixed hosted target, receipt,
+credential-reflection, no-retry and call-budget checks. No live smoke is run.
+
+Full-suite verification initially exposed one fixture-order dependency: changing
+the example hostname changes its lexical position relative to the unchanged
+decoy. Update the exact expected order, preserving deterministic-sort behavior;
+do not change product sorting or weaken the assertion. Initial run: 5,169 passed,
+one failure, one intentional runtime skip, 632.51 seconds; retained as rejected
+evidence in out/P11-full-initial.{log,xml}. The corrected focused suite passes
+631 cases. The complete final rerun passes 5,170 cases with one deliberate
+installed-runtime skip; that exact case passes separately. All 5,171 unique
+identities have passing execution, including all P9 cases after identifier-only
+parameter renaming. No assertion or product sorting was weakened.
+
+This corrects the current tracked tree, not public Git history. Do not rewrite
+history or deploy: all runtime source, packaging/build inputs and Compose remain
+identical to the approved base. Keep inventory/check scripts and raw execution
+output outside the repository. Coordinator owns review, PR creation and merge.
+
+
 ## P9 — public filing, repository cleanup and transport uncertainty
 
 File the approved PRD-v5 content at docs/planning/v1/PRD.md per the close-out
