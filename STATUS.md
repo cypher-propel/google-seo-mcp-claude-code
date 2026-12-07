@@ -1,5 +1,25 @@
 # Integration status
 
+## P9 — Phase 6 preparation in progress
+
+Readiness PASS for the bounded close-out package under approved PRD-v5, Direct /
+Production internal service; base e8807a1, new branch chore/close-out, two-hour
+budget. Plan: repository hygiene and redacted PRD filing (Phase 6); candidate-only
+transport diagnosis (FR-7); full regression suite (AC-5.4); commit/push and handoff.
+No production change, image build, server-code change or merge is authorized.
+
+Filed the PRD at [docs/planning/v1/PRD.md](docs/planning/v1/PRD.md), with only the
+specified public-identity redactions. Removed tracked ORIGIN.md and the unused
+historical deploy/image-build wheel; the Dockerfile already builds the current
+application from src. Local worktree custody remains ignored, outside Git.
+
+Candidate SDK initialize/list/ping succeeds; GET stream 200, DELETE 405 and an
+invented stale-session POST 200. An unsupported protocol version reproduces 400,
+but the five historical requests cannot be attributed from existing audit fields.
+[Transport diagnosis and DR-P9-01](docs/mcp-transport-diagnostics.md) ask the
+Coordinator to choose a small observation follow-up; no client fault is proven.
+The full suite is running; no P9 full-suite PASS is claimed yet.
+
 ## P8 — registration compatibility PASS; ready for Coordinator review
 
 Readiness PASS: CEO-approved PRD-v5 FR-7 / AC-7.7; Direct / Production internal
