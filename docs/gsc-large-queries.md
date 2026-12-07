@@ -10,7 +10,7 @@ Individual Google responses retain the existing transport, wire, depth, type and
 
 A request-local capability records successful GSC paging. Only this path enables bounded overlapping scans of large final text. All loaded provider credentials participate, including retained Google access tokens. Both the decoded source result and serialized MCP content are checked. Each window is also checked one character shorter so a clipped base64 tail cannot hide a credential at its correct start alignment. Completed identical lexical checks may be cached only within the same credential scan; a cache hit never authorizes a different credential or another request.
 
-Audit tool records add `google_requests` and `code`. The count covers actual sends to the guarded Google transport, including discovery, refresh and rejected responses, not just successful analytics batches. Count/code fields are explicitly validated; raw provider details and unknown fields remain excluded. A failed call records its safe code, and a successful call records null.
+Audit tool records add `google_requests` and `code`. The count covers send attempts through the guarded Google transport, including discovery, refresh and rejected responses, not just successful analytics batches. Count/code fields are explicitly validated; raw provider details and unknown fields remain excluded. A failed call records its safe code, and a successful call records null.
 
 ## Numeric-limit audit (Generous Limits rule 4)
 
