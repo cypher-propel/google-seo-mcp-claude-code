@@ -1,5 +1,23 @@
 # Integration status
 
+## P8 — registration compatibility; source verification PASS, candidate pending
+
+Readiness PASS: CEO-approved PRD-v5 FR-7 / AC-7.7; Direct / Production internal
+service. Coordinator dispatch from integration 3cb1d66, branch feat/dcr-compat;
+two-hour budget. Reproduced confidential-method and claudeai-scope registration
+400s offline before changes. Plan: compatibility and safe refusal audits;
+offline regression suite; push; build exact head on propel-mcp and recreate only
+p4-cand-new; candidate probes and release delta. No production change authorized.
+
+Source implementation 74cceeb: full local suite 5,166 passed / one intentional
+installed-wheel qualification skip, 580.11 seconds. Focused suite 191 passed.
+Public/confidential clients, unknown scopes to actual tools, every-client login
+gate, secret/method binding and hash-only durable storage, exact redirect, PKCE,
+resource/replay/refresh and private route/reason audit tests pass offline.
+Evidence and current handoff: /home/propel/work/google-seo-large-queries/out/P8-report.md.
+Candidate qualification and installed-wheel skip resolution follow before final
+acceptance. Production desktop AC-7.7 remains the CEO's post-promotion check.
+
 ## P7 — sign-in correction: source acceptance PASS
 
 Readiness PASS: approved PRD-v5 FR-7, Direct / Production internal service;

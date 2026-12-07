@@ -73,7 +73,7 @@ PageSpeed and SERP provider contracts remain unchanged.
 Keep `GOOGLE_SEO_TEAM_OAUTH_ENABLED=false` (the source/runtime default) until the
 operator completes custody and state setup and has approval to enable it. Existing
 personal/agent bearer keys remain supported. Claude connects through automatic
-dynamic client registration (DCR) as a public OAuth client. Every GitHub sign-in
+dynamic client registration (DCR) as a public or confidential OAuth client. Every GitHub sign-in
 must pass the configured login allowlist; registration alone grants no access.
 Keep the upstream App and retained pre-registered confidential client separate:
 
@@ -158,8 +158,15 @@ injector, borrow another identity or fetch values to test access.
    `GET /auth/callback`, `POST /token` and `POST /register`. Authorization-server
    metadata advertises `registration_endpoint`. Use the SDK registration handler,
    with the sole allowed redirect `https://claude.ai/api/mcp/auth_callback`.
-   Claude DCR registers public clients with `token_endpoint_auth_method=none`;
-   no client secret is required for these clients. MCP methods still authenticate.
+   Accept `token_endpoint_auth_method=none` (also the omitted-method default),
+   `client_secret_post`, or `client_secret_basic`. Public clients receive no secret;
+   the SDK issues a secret once for confidential clients and only its hash persists.
+   Require that secret using the registered method at code exchange and refresh.
+   Unknown scope names, including `claudeai`, normalize to the sole `mcp` scope
+   at registration, authorization and token exchange; they grant no extra access.
+   Request/metadata bounds and exact redirect checks still apply before normalization.
+   Every refused OAuth route writes an enum-only route/reason audit, with no
+   request bodies, credentials, codes, tokens or GitHub login. MCP methods still authenticate.
 7. Verify S256 PKCE, the exact downstream redirect and resource
    `https://google-seo.mcp.propel.marketing/mcp`, unchanged for both client types.
    The pre-registered team client still requires its secret using

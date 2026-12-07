@@ -1,5 +1,43 @@
 # Decisions — integration
 
+## P8 — supersedes P7's public-only registration restriction
+
+Coordinator dispatch under approved PRD-v5 FR-7 / AC-7.7: accept public and
+confidential DCR plus unknown scope labels; the configured GitHub account gate
+is unchanged. Reproduced both registration refusals offline at 3cb1d66 before
+fixing them. The actual failed Claude request was not captured; neither hypothesis
+is asserted as the exclusive cause of the CEO's failure.
+
+Reuse the pinned SDK RegistrationHandler for secret issuance, and adapt existing
+authentication to compare only the stored confidential-secret digest. Bind each
+dynamic client to its requested Basic/Post method for code and refresh exchanges;
+retain the pre-registered client's existing Basic/Post compatibility. Omitted
+registration method remains public. Normalize unknown scopes to the service's
+single mcp capability only after bounds/duplicate checks; no new permission or
+upstream GitHub scope. Preserve allowlist, epoch, PKCE/resource, lifetime and count
+controls. Check literal token redirect before SDK URL canonicalization too.
+
+Use the existing marked audit sink, bounded OAuth route/code enums and no consumer
+identity for refusals. The HTTP edge records admission/method/outer failures;
+route adapters supply safe protocol reason codes without request/error descriptions.
+No new dependencies, build-input changes or logging subsystem.
+
+Current Anthropic documentation says DCR registers Claude as public, confirms the
+hosted callback and JSON registration/form token encoding, refresh rotation and
+10-second OAuth endpoint timeout (30 seconds refresh). It does not publish an
+exact DCR/authorize/token payload or promise a claudeai scope. Thus P8 tolerates the
+dispatched observed probes rather than claiming documentation proves that Claude
+sent them. The MCP specification supports public and confidential clients and
+requires resource binding; it does not reserve the claudeai scope. No CIMD,
+loopback redirect, new grant or broader scope support is added.
+Sources: https://claude.com/docs/connectors/building/authentication and
+https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization .
+
+Security review scope: changed registration/authentication/audit paths and SDK
+composition, existing approved dependency locks. No new third-party code adopted;
+no fresh repo-wide vulnerability or image-feed scan claimed. Only p4-cand-new may
+be replaced; production, p4-cand-old, credentials and agent runtimes stay unchanged.
+
 ## P7 — approved gate correction (supersedes P3's shared-client-only gate)
 
 Apply CEO decision record_14e4fa819f8e447b / PRD-v5 FR-7: automatic
