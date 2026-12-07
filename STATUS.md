@@ -1,3 +1,13 @@
+# Integration status
+
+## PI — integration in progress
+
+Readiness PASS for this bounded Direct / Production internal service package: approved PRD-v4 and accepted P2/P3 branches. No new scope or deployment authority.
+
+Plan (four-hour budget): merge P2 then P3 preserving history; unify counter and audit schema while retaining all paging/OAuth controls (AC-1–6, AC-11, offline AC-7); add OAuth-user paging/audit coverage; run complete source suite with executable task-owned basetemp plus installed-wheel OAuth and hosted paging; push only the integration branch and hand off evidence. Live staging/production checks are excluded.
+
+Historical package results follow; PI verification will be recorded above them.
+
 # P2 — PASS, ready for Coordinator review
 
 P2 implements PRD-v4 FR-1–FR-6 and FR-11 on `feat/gsc-large-queries`, from `36f6ba8f583a936c1c18b64922d17248a3f14cb7`. Direct / Production internal service. Readiness PASS: CEO Option A (`record_32ed6e613e91405c`) resolves P1's aggregate admission gap.
@@ -16,3 +26,31 @@ Full report and PR description: `/home/propel/work/google-seo-large-queries/out/
 Architecture and numeric-limit audit: `docs/gsc-large-queries.md`. Decisions and failed-proof corrections: `DECISIONS.md`.
 
 Coordinator opens/reviews the PR and resolves P3 overlap; do not merge from P2. No production change, live Google calls, production-host build/container, new runtime dependency or consumer/profile change. Live property, schema, timing and memory checks remain Phase 4. Release must rebuild the package/image; consumers should refresh cached tool metadata after promotion. No consumer skill update is required.
+
+# Project status
+
+## P3 — team access: offline build complete
+
+FR-7/FR-8 are ready for Coordinator pull-request review on `feat/team-access-oauth`.
+No merge or production deployment has occurred. The base remains `36f6ba8`.
+
+- AC-7.1, AC-7.2, AC-7.4 and AC-7.6 pass offline with fake GitHub responses.
+- AC-7.3 bearer authentication/SDK behavior passes offline with invented credentials;
+  the live incumbent connection is not certified by these tests.
+- The full existing suite passed 4,922 tests with one installed-runtime qualification
+  skip. That exact case passed separately. The final test-only PKCE addendum passed
+  in the 43-case installed OAuth subset. All 4,924 final collected case identities
+  have a passing execution across these runs; overlapping subsets are not summed.
+- All 86 application source/data files match the installed wheel. Failed setup and
+  preliminary qualification attempts are retained outside the repository, not passes.
+- The approved 52-tool production manifest, bearer registry and provider controls
+  remain. No new runtime dependency or framework migration was introduced.
+- The accepted build/release procedure and personal-key lifecycle are installed in
+  [the production runbook](docs/production-runbook.md), along with OAuth custody,
+  configuration, exact callbacks and isolated state-volume preparation.
+
+Next: the Coordinator opens/reviews the PR and reconciles the parallel large-query
+branch. The operator prepares the two distinct credential pairs and candidate state;
+real container recreation, ingress, live connector and Windows acceptance remain at
+Phases 4/5. No consumer skill/configuration update is required for existing bearer
+users. The server image must still be built and qualified under separate authority.

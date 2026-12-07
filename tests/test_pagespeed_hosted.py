@@ -229,7 +229,15 @@ def _assert_log_probe(instance, monkeypatch, mode, name):
     assert "raw-upstream" not in output + json.dumps(response)
     records = [json.loads(line) for line in output.splitlines()]
     assert len(records) == 1
-    assert set(records[0]) == {"request_id", "consumer", "tool", "outcome", "duration_ms", "code", "google_requests"}
+    assert set(records[0]) == {
+        "request_id", "consumer", "tool", "outcome", "duration_ms", "code", "google_requests",
+    }
+    expected_code = (
+        None if mode == 200 else
+        "agency_discovery_incomplete" if mode == "reflection" else "provider_unavailable"
+    )
+    assert records[0]["code"] == expected_code
+    assert records[0]["google_requests"] == 0
     assert records[0]["tool"] == name
     assert records[0]["outcome"] == ("success" if mode == 200 else "error")
 

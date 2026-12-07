@@ -9,7 +9,7 @@ Tools are namespaced with prefixes to avoid collisions and aid LLM discovery:
 from __future__ import annotations
 
 from google_seo_mcp.google_accounts.models import GoogleAccountError
-from .google_accounts.clients import google_request_count, gsc_paging_used
+from .google_accounts.clients import gsc_paging_used
 import functools
 import inspect
 import logging
@@ -35,7 +35,7 @@ from .bing import auth as bing_auth
 from .bing import tools as bing_tools
 from .consumer_auth import (
     AuthenticatedConsumer, _HOSTED_AUDIT_MARKER, _audit_tool_names, _hosted_audit_message,
-    consumer_context, emit_hosted_audit, request_id_context,
+    consumer_context, emit_hosted_audit, request_id_context, google_request_count,
 )
 from .runtime_config import (
     ProductionRuntimeConfig,

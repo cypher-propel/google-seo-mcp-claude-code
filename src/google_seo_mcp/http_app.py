@@ -48,7 +48,8 @@ def _release_revision() -> str:
 
 
 def create_http_app(
-    config: ProductionRuntimeConfig, registry: ConsumerKeyRegistry, mcp: FastMCP
+    config: ProductionRuntimeConfig, registry: ConsumerKeyRegistry, mcp: FastMCP,
+    *, oauth_transport=None,
 ) -> ConsumerKeyEdgeMiddleware:
     """Wrap precisely the SDK HTTP handler with one owned session lifespan.
 
@@ -76,6 +77,17 @@ def create_http_app(
     ):
         raise ValueError("invalid HTTP application configuration")
     sdk_app = mcp.streamable_http_app()
+    oauth_provider = None
+    if config.team_oauth_enabled:
+        from .team_oauth import TeamOAuthProvider
+
+        try:
+            oauth_provider = TeamOAuthProvider(
+                config.public_base_url, config.github_app_file,
+                config.team_client_file, config.oauth_state_dir, transport=oauth_transport,
+            )
+        except Exception:
+            raise ValueError("invalid team OAuth configuration") from None
     sdk_routes = [route for route in sdk_app.routes if getattr(route, "path", None) == "/mcp"]
     if len(sdk_routes) != 1:
         raise ValueError("invalid HTTP application configuration")
@@ -146,6 +158,7 @@ def create_http_app(
     application = Starlette(
         debug=False, lifespan=lifespan,
         routes=[
+            *(oauth_provider.routes if oauth_provider else []),
             Route("/healthz", healthz, methods=["GET"]),
             Route("/readyz", readyz, methods=["GET"]),
             Route("/mcp", sdk_handler),
@@ -153,4 +166,4 @@ def create_http_app(
         ],
     )
     application.router.redirect_slashes = False
-    return ConsumerKeyEdgeMiddleware(application, registry, config)
+    return ConsumerKeyEdgeMiddleware(application, registry, config, oauth_provider=oauth_provider)

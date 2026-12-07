@@ -48,7 +48,7 @@ from .protocols import IGoogleCredentialLoader, GoogleSdkOperation, T
 
 
 # Mutable request-local cells survive both anyio and native-worker context copies.
-google_request_count: ContextVar[list[int] | None] = ContextVar("google_request_count", default=None)
+from ..consumer_auth import google_request_count
 gsc_paging_used: ContextVar[list[bool] | None] = ContextVar("gsc_paging_used", default=None)
 
 

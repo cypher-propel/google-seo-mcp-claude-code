@@ -712,10 +712,14 @@ def test_actual_hosted_audit_redacts_args_results_provider_and_sdk_failures(tmp_
     records = [json.loads(line) for line in log_text.splitlines()]
     assert len(records) == 6
     for record in records:
-        assert set(record) == {"request_id", "consumer", "tool", "outcome", "duration_ms", "code", "google_requests"}
+        assert set(record) == {
+            "request_id", "consumer", "tool", "outcome", "duration_ms", "code", "google_requests",
+        }
+        assert record["google_requests"] == 0
         assert record["consumer"] == "verified-fixture"
         assert len(record["request_id"]) == 32
         assert all(c in "0123456789abcdef" for c in record["request_id"])
         assert isinstance(record["duration_ms"], (int, float)) and record["duration_ms"] >= 0
     assert [record["outcome"] for record in records] == ["error"] * 4 + ["denied", "success"]
     assert records[4]["tool"] == "denied"
+    assert [record["code"] for record in records] == expected_errors + [None]

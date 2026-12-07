@@ -8,6 +8,197 @@ qualification evidence and operator configuration outside
 the public repository. Never copy secret values into a command line, transcript,
 record, expanded Compose output or image.
 
+## Active build and release path
+
+Use this procedure for the next release. It supersedes older clean-checkout,
+registry-transfer and builder-selection instructions below. The archived recipes
+remain historical evidence, not active commands. This source-only update grants
+no authority to build on the deployment host, retrieve secrets or promote now.
+The Coordinator owns qualification; production promotion needs separate CEO approval.
+
+1. Build on `propel-mcp`, through the approved `propel-mcp-server` route, as
+   `devagent` using its existing Docker access, only after build authorization.
+   Do not build from the unreconciled protected operator checkout. The existing
+   production image was built in a separate historical builder context; do not
+   reuse or overlay that context.
+2. Obtain the exact reviewed, protected merged-main commit from the Coordinator.
+   Fetch and verify its full 40-character SHA against `origin/main`; a mutable
+   branch name or an uncommitted working tree is not a release input.
+3. Create a fresh owned directory under
+   `/home/devagent/work/google-seo-large-queries/`, with `ORIGIN.md` and an expiry.
+   Export `git archive` of that exact SHA into a new empty build context. Compare
+   the complete source/archive inventory before building. Keep qualification
+   receipts outside the repository. Do not copy an operator environment or secrets
+   into the context.
+4. Build `linux/amd64` using the committed `Dockerfile` and
+   `requirements-production.lock`. Pass `GOOGLE_SEO_REVISION` as the verified SHA
+   and `SOURCE_DATE_EPOCH` as that commit's timestamp. Verify application
+   source/archive/installed bytes, installed dependency versions, OCI revision and
+   image ID. Complete the required final-image audit and staging acceptance;
+   source tests or an older audit do not qualify the candidate image. Missing,
+   unknown or nonzero scanner results STOP for disposition; retain raw evidence
+   privately, without inherited waivers or global suppressions. Keep audit tools
+   outside the production image and preserve the existing container hardening.
+5. Retain the previous production image ID for rollback. Builder and production
+   use the same Docker daemon: hand the release operator the qualified exact
+   `sha256` image ID and its evidence. No registry push, pull or transfer is needed;
+   do not invent a registry RepoDigest. A tag is only a human label. An off-host
+   builder needs separately approved transport and receiving-ID verification.
+6. After CEO promotion approval, select that exact image ID through the existing
+   protected Compose environment mechanism. Compare scoped deployed configuration
+   with the approved baseline before mutation; STOP on unexplained drift. Preserve
+   existing secrets, Vector's keys, revocations, ingress and sibling services.
+   Recreate only `google-seo-mcp`, using `--no-deps --no-build --pull never` and
+   `--force-recreate`; never rebuild at deployment, prune or change sibling services.
+   Do not print resolved environment values or full Compose/container configuration.
+7. Read back the running image ID and revision, `/healthz`, local `/readyz`,
+   unauthenticated `/mcp` 401 and its OAuth discovery challenge when enabled,
+   authenticated exact 52-tool catalog and approved provider smoke. Use injected
+   existing Vector credentials for its separately approved `gsc_list_sites` check;
+   provider checks require their own exact selectors and call budget. Verify
+   siblings and observe the required canary before claiming acceptance.
+8. If acceptance fails, restore only the retained qualified own-service image and
+   compatible scoped configuration, then repeat health/auth/catalog checks.
+   Preserve registry revocations and OAuth security state; never restore an older
+   state database to revive spent codes or revoked tokens. Unknown effects require
+   read-only reconciliation before replay. Do not delete the OAuth volume on rollback.
+
+The historical agency-union enrollment/SA-cutover requirements below still govern
+any *new* upstream Google enrollment or cutover. They do not require re-enrolling
+existing Google accounts for this additive team-access release. Google, Bing,
+PageSpeed and SERP provider contracts remain unchanged.
+
+## Team OAuth — operator setup and acceptance
+
+Keep `GOOGLE_SEO_TEAM_OAUTH_ENABLED=false` (the source/runtime default) until the
+operator completes custody and state setup and has approval to enable it. Existing
+personal/agent bearer keys remain supported. Team sign-in uses two distinct pairs:
+
+| Setting | Fixed container path | Custody and purpose |
+| --- | --- | --- |
+| `GOOGLE_SEO_GITHUB_APP_FILE` | `/run/secrets/github-oauth-app.json` | Upstream GitHub OAuth App credentials; server only, never given to Claude or team members. |
+| `GOOGLE_SEO_TEAM_CLIENT_FILE` | `/run/secrets/team-oauth-client.json` | Downstream pre-registered confidential MCP client; CEO supplies this shared pair through approved custody to Claude's OAuth-client settings. |
+| `GOOGLE_SEO_OAUTH_STATE_DIR` | `/var/lib/google-seo/oauth` | Writable named-volume state, not a secret-directory override. |
+
+Each credential document is a strict JSON object with exactly `client_id` and
+`client_secret`. Materialize them through the approved secrets mechanism into the
+existing protected read-only `/run/secrets` mount. Do not put real client identifiers,
+secrets, GitHub logins or client domains into Git, examples or qualification copy.
+No GitHub access token is retained or accepted as an MCP bearer token.
+
+Create these four secret-store names through the operator path (they are not
+runtime value-bearing environment settings): `GOOGLE_SEO_GITHUB_CLIENT_ID` and
+`GOOGLE_SEO_GITHUB_CLIENT_SECRET` populate `github-oauth-app.json`;
+`GOOGLE_SEO_TEAM_CLIENT_ID` and `GOOGLE_SEO_TEAM_CLIENT_SECRET` populate
+`team-oauth-client.json`. Keep files root/service-owned, regular, single-link,
+no symlinks, service-readable and protected (for example root:10001, mode 0640,
+with the existing protected parent directory). The runtime reads paths only.
+
+1. Have the CEO create the GitHub OAuth App with the exact **upstream** callback
+   `https://google-seo.mcp.propel.marketing/auth/callback`. This is not Claude's
+   callback. Keep the App pair server-side.
+2. Have the operator provision the separate shared confidential team-client pair.
+   Register exactly the **downstream** redirect
+   `https://claude.ai/api/mcp/auth_callback` for both Claude.ai and Claude Desktop.
+   No wildcards, desktop origins or Claude Code loopback redirects are needed.
+3. Initialize the named volume `google-seo-oauth-state` **before service start**:
+   set its target directory owner to `10001:10001` and mode to `0700` through the
+   approved operator volume-initialization mechanism. The source template does not
+   initialize it. A newly created root-owned volume is not ready. Verify service-UID
+   read/write access without printing state contents. Do not run the service as
+   root, loosen permissions, write into `/run/secrets`, or make the root filesystem
+   writable. Mount only this state volume writable at `/var/lib/google-seo/oauth`.
+4. Preserve the hash-only SQLite OAuth durable state and persistent random epoch
+   material in that volume across recreates. Treat both as protected security
+   state; do not copy contents to logs or Git. No GitHub tokens are stored there.
+   Candidate fixtures must use separate state, never production's live volume.
+   Set the Compose-only `GOOGLE_SEO_OAUTH_VOLUME_NAME` to a distinct candidate
+   volume name; its production default is `google-seo-oauth-state`. Do not point
+   candidate and production at the same volume, even with different project names.
+5. Set the enable flag to `true` only when ready. Add only the exact origin
+   `https://claude.ai` to the existing `GOOGLE_SEO_ACCEPTED_ORIGINS` list as shown in
+   the env template. Preserve Host/Origin validation and existing approved origins;
+   do not infer a GitHub origin from the upstream redirect. Verify actual edge
+   routing for discovery and OAuth endpoints before public acceptance.
+6. Confirm public, bounded Host/Origin-checked routes when enabled:
+   `GET /.well-known/oauth-authorization-server`,
+   `GET /.well-known/oauth-protected-resource/mcp`, `GET`/`POST /authorize`,
+   `GET /auth/callback` and `POST /token`. `POST /register` rejects registration.
+   Metadata has no `registration_endpoint`; open dynamic client registration
+   (DCR) and public-client admission remain off. MCP methods still authenticate.
+7. Verify S256 PKCE, the exact downstream redirect and resource
+   `https://google-seo.mcp.propel.marketing/mcp`. Token exchange requires the shared
+   confidential secret using `client_secret_basic` or `client_secret_post`; a blank
+   secret, wrong secret or unknown client must fail. Any GitHub login may complete
+   sign-in with the shared-client gate; there is no named-user allowlist. Sign-in
+   maps each verified GitHub login to a separate consumer for the existing
+   two-concurrent/60-per-minute limits and safe audit identity. Both auth paths
+   expose the same unchanged 52 production tools, not the legacy catalog.
+8. In separately authorized staging, verify negative client/registration cases,
+   separate user limits, bearer compatibility, exact catalog equality, and session
+   persistence after service recreation using the same protected state volume.
+   Documentary support for pre-registered clients is not live connector acceptance.
+   After promotion, the CEO enters the downstream pair in Claude's own-client
+   settings, connects to `https://google-seo.mcp.propel.marketing/mcp`, signs in
+   through GitHub and runs the approved `gsc_list_sites` acceptance check.
+
+The operator owns custody, volume preparation and ingress checks; the CEO owns
+live Claude Desktop/Claude.ai and Windows acceptance. These steps describe future
+acceptance, not checks performed by this source-only update.
+
+OAuth state files are `oauth.sqlite3` and `epoch.key` under the state directory.
+The latter is generated privately on first initialization and reused, not enrolled
+into `/run/secrets`. Credential changes take effect only after recreation; changing
+either credential pair changes the keyed epoch and invalidates existing OAuth
+tokens and pending sign-ins. It does not invalidate personal bearer keys. Keep
+current security state on code rollback, and do not roll credentials back to revive
+an old epoch. Refresh tokens rotate on use; an access token expires after one hour.
+
+The OAuth store holds at most 10,000 live records and a 16,384-page SQLite database
+(normally 64 MiB, plus a bounded-by-transaction rollback journal), with expired
+records reclaimed on writes. State/cookie lasts 600 seconds, a code 120 seconds,
+an access token 3,600 seconds and a refresh token 2,592,000 seconds. Each token or
+state uses 32 random bytes. Credential files and OAuth requests/queries are bounded
+to 16,384 bytes; credential fields to 4,096 ASCII characters; GitHub responses to
+65,536 bytes with a 10-second total exchange deadline. PKCE uses a 43-character
+S256 challenge and a 43–128-character verifier. Consumer buckets are allocated only
+on authenticated use, capped at 4,096 active/recent identities and reclaimed after
+60 idle seconds without in-flight work; a full table rejects new identities rather
+than evicting a live user's rate history. Bearer and `github:` identities cannot
+collide. Audit tool records add an allowlisted safe `code` and `google_requests`
+attempt count, including Google token refresh sends but excluding refused URLs;
+zero means no admitted Google send, not a claim of a live provider result.
+
+## Personal keys — planned registry changes
+
+1. Mint a separate random key per approved person or agent through the approved
+   secrets mechanism, using at least 32 random bytes. Give each entry distinct
+   `consumer_id` and `key_id` values under the existing schema below. Store only
+   the lowercase SHA-256 digest in `consumer-keys.json`; deliver the plaintext
+   once through approved custody, never a repository file or transcript.
+2. Batch additions and enable/disable changes in an atomic protected registry
+   replacement at a planned own-service recreate. Validate the existing strict
+   hash-only schema, preserve Vector's entries and all revocations, and retain a
+   nonempty active set. The process does not hot-reload the registry. Notify the
+   existing consumer before the planned interruption; no other agent wiring is
+   authorized by this procedure.
+3. Recreate only the assigned service after approval. Verify new-key acceptance,
+   disabled-key 401 and unchanged Vector acceptance. In staging, AC-8.2 disables
+   only the test personal key, then verifies Vector's key still works; never
+   disable a production key merely to manufacture test evidence.
+4. For AC-8.1, the CEO uses this exact redacted command on the Windows PC and runs
+   `gsc_list_sites` after connecting:
+
+   ```sh
+   claude mcp add --transport http google-seo https://google-seo.mcp.propel.marketing/mcp --header "Authorization: Bearer ***"
+   ```
+
+   `***` is a redaction, not a usable key. The CEO enters the real key only through
+   approved secret custody; no literal value may be saved in shell history,
+   transcripts, screenshots or committed configuration. Do not run the example
+   with a pasted secret in a logged shell. Keep client-side stored credentials
+   protected under the approved local custody mechanism.
+
 ## Active agency-union release authority
 
 This is the current dual-user-OAuth/provider-discovery release contract. Historical
@@ -108,7 +299,7 @@ required; it needs a separate authorization design.
 
 Use [`deploy/production.env.example`](../deploy/production.env.example) as a
 nonsecret reference. The deployed Compose project/service is `google-seo-mcp`.
-Supply `GOOGLE_SEO_IMAGE` as a qualified immutable registry digest and
+Supply `GOOGLE_SEO_IMAGE` as the qualified immutable local `sha256` image ID and
 `GOOGLE_SEO_SECRETS_DIR` as an existing protected directory. Compose consumes the
 qualified image without building it. It publishes host port 3006 to container
 port 8000;
@@ -118,6 +309,8 @@ The current publication default is `0.0.0.0`; it is not an ingress authorization
 Container identity is UID/GID 10001, root filesystem read-only, `/tmp` a bounded
 64 MiB tmpfs, capabilities dropped, no-new-privileges, memory/swap 512 MiB,
 CPU 1, pids 128. There is no host HOME, Docker socket or unrelated data mount.
+The additional OAuth state volume is the only persistent writable mount; its
+owner/mode must be initialized as described above. `/run/secrets` stays read-only.
 Health probes run every 30 seconds with 5-second timeout, 20-second start period
 and three retries. `unless-stopped` restarts exited containers; unhealthy status
 alone does not restart them. JSON container logs rotate at 10 MiB, three files.
@@ -136,7 +329,9 @@ unknown, malformed, disabled or duplicate authorization yields 401 with Bearer
 challenge. Authenticated hostile Host/Origin yields 403. Requests are bounded to
 4 MiB, two concurrent requests and 60 requests per minute per consumer; keys for
 one consumer share those limits. Admission rejection is 413/429 as appropriate.
-Only minimal liveness and local-peer readiness bypass bearer authentication.
+Minimal liveness and local-peer readiness bypass bearer authentication. When team
+OAuth is enabled, its discovery and protocol routes listed above are deliberately
+public, while retaining Host/Origin and request bounds; they do not grant MCP access.
 
 | Endpoint/state | Meaning |
 | --- | --- |
@@ -171,8 +366,9 @@ dumps. Presence is established by successful authenticated behavior.
 
 The protected directory is mounted read-only at `/run/secrets`, with
 `create_host_path:false`. It must already exist. It contains the required
-`consumer-keys.json` and, at gated deployment, the three fixed OAuth documents
-listed below. No active SA document belongs in that mount. Optional absent-file
+`consumer-keys.json` and, at gated deployment, the three fixed Google OAuth documents
+listed below. Enabled team OAuth additionally needs the two separate credential
+documents listed above. No active SA document belongs in that mount. Optional absent-file
 fixtures must not be confused with final-release enrollment ordering.
 
 The registry schema is JSON `version` integer 1 and `consumers`, a nonempty
