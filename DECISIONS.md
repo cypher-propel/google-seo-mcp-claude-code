@@ -1,5 +1,60 @@
 # Decisions — integration
 
+### P12 final verification and staging recovery
+
+Final complete frozen-source run: 5,289 passed, one deliberate installed-runtime
+skip, no failures/errors, 940.618 seconds; exact runtime case passes separately.
+All 5,290 identities have passing execution, retaining all 5,171 baseline cases.
+The source suite's new helper import is package-qualified, not tests-PYTHONPATH
+specific. Earlier full diagnostic/census/import failures are retained, not accepted.
+The final image has identical runtime/build bytes to the final branch and matches
+all 86 installed application members plus 75 distributions (74 dependencies/app).
+
+Candidate requests and real MCP SDK tool success completed before the driver's
+JSON-only log parser encountered dependency FutureWarnings. Stop request replay:
+read-only recovery admits only the known warning categories, verifies all emitted
+audit records and unchanged siblings, and persists the recovered receipt. No
+provider call or recreate is repeated. The corrected driver parser was not rerun.
+This is an evidence-reader correction, not a product/logging-policy relaxation.
+Only p12-cand remains, healthy with separate state and process-only bearer hash;
+one-shot task containers were removed. No current vulnerability scan/disposition
+or actual Claude acceptance is claimed; later promotion retains those gates.
+
+
+## P12 — bounded attribution, no protocol change
+
+DR-P12-01 (Coordinator decision requested): the requested all-4xx session matrix
+conflicts with the production stateless composition. Real local SDK/socket
+requests return GET/no-session 200, DELETE/unknown-session 405 and stale-session
+POST 200. Alternatives: accept diagnostic evidence of existing stateless behavior
+(recommended); test a separate stateful SDK fixture as supplemental classification
+proof; or request CEO-approved transport/session redesign. The supplemental real
+stateful SDK fixture proves missing/unknown session classifiers, but is not a
+production-equivalent app or acceptance substitute. No criterion is silently waived.
+Continue independent fields, runbook, regression and candidate work.
+
+Preserve all admission and OAuth route rules. Add method/path_class/presence/
+header-version/refusal enums only; inspect at most 512 response bytes for an MCP
+4xx and emit no response text. Use exact edge rejection codes. SDK INVALID_REQUEST
+is shared, so distinguish fixed SDK message prefixes without storing suffixes.
+Keep constant auxiliary space for header diagnostics; scan for truthful presence
+even beyond the admission count limit, without copying large names/values.
+
+Two offline successful-tool attempts using the shared fake LiveServer returned
+provider_unavailable despite valid HTTP/SDK exchange. Do not expand that fixture:
+options were repair its provider fake, use SDK initialize/list/ping locally, or
+prove real tool success on the required candidate. Choose the latter two. Retain
+failed focused outputs; live tool acceptance remains candidate-only. Extend only
+the explicit audit-field censuses in existing logging tests; preserve all privacy
+and exact-type assertions. Initial full runs started before final source freeze
+are diagnostic only, not final acceptance.
+
+Correct Bing custody to service-credentials / prod / /google-seo-mcp /
+BING_WEBMASTER_API_KEY; CEO enrolls/installs the existing key. Never fetch the vault,
+rotate credentials, modify production or reuse an earlier candidate's writable state.
+P12-owned artifacts/candidate are handed to Coordinator through 2026-12-21.
+
+
 ## P11 — current-tree client privacy; no runtime release
 
 Apply the Coordinator’s bounded follow-up under the approved PRD public-source

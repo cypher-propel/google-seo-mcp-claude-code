@@ -42,7 +42,87 @@ SAFE_AUDIT_CODES = frozenset({
     "tool_not_allowed", "site_denied", "deadline_exceeded", "response_too_large",
     "credentials_changed",
 }) | OAUTH_AUDIT_CODES
+AUDIT_METHODS = frozenset({"GET", "POST", "DELETE", "HEAD", "OPTIONS", "PUT", "PATCH", "other"})
+AUDIT_PATH_CLASSES = frozenset({"mcp", "healthz", "well_known", "other"}) | OAUTH_AUDIT_ROUTES
+# Match the supported versions in the pinned MCP SDK; tests pin the equality.
+AUDIT_PROTOCOL_VERSIONS = frozenset({"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25", "absent", "other"})
+EDGE_REFUSAL_CODES = frozenset({
+    "headers_too_large", "invalid_request", "unauthorized", "untrusted_request",
+    "local_only", "invalid_body_size", "consumer_capacity", "concurrency_limit",
+    "rate_limit", "body_too_large",
+})
+AUDIT_REFUSALS = EDGE_REFUSAL_CODES | OAUTH_AUDIT_CODES | frozenset({
+    "none", "sdk_missing_session", "sdk_unknown_session", "sdk_protocol_version",
+    "sdk_accept", "sdk_content_type", "sdk_invalid_json", "sdk_invalid_jsonrpc",
+    "sdk_method_not_allowed", "sdk_other", "app_other",
+})
+_edge_refusal_context: ContextVar[list[str] | None] = ContextVar("edge_refusal", default=None)
 log = logging.getLogger(__name__)
+
+
+def _transport_attribution(scope):
+    """Classify only fixed names; never retain header values or a raw path."""
+    method = scope.get("method")
+    path = scope.get("path")
+    path_class = (
+        "mcp" if path in ("/mcp", "/mcp/") else "healthz" if path == "/healthz"
+        else path if path in OAUTH_AUDIT_ROUTES
+        else "well_known" if type(path) is str and path.startswith("/.well-known/")
+        else "other"
+    )
+    headers = scope.get("headers", ())
+    # Keep constant auxiliary space even for a header-count denial. Header
+    # presence must remain truthful beyond the admission limit; never copy or
+    # lowercase an attacker-sized name/value while inspecting it.
+    session_present, version_count, version_value = False, 0, None
+    for key, value in headers:
+        if len(key) == 14 and key.lower() == b"mcp-session-id":
+            session_present = True
+        elif len(key) == 20 and key.lower() == b"mcp-protocol-version":
+            version_count = min(2, version_count + 1)
+            version_value = value if version_count == 1 and len(value) == 10 else None
+    protocol = "absent" if version_count == 0 else "other"
+    if version_count == 1 and version_value is not None:
+        for version in AUDIT_PROTOCOL_VERSIONS - {"absent", "other"}:
+            if version_value == version.encode("ascii"):
+                protocol = version
+                break
+    return {
+        "method": method if method in AUDIT_METHODS else "other",
+        "path_class": path_class, "session_id_present": session_present,
+        "protocol_version": protocol,
+    }
+
+
+def _sdk_refusal(status, prefix):
+    """Map at most 512 response bytes; never format or emit the inspected bytes.
+
+    SDK 1.30.0 shares INVALID_REQUEST across session and version failures, so
+    the code alone cannot distinguish them. Match fixed SDK message prefixes,
+    not reflected suffixes. Unknown, truncated and future formats fail closed.
+    """
+    if status == 405:
+        return "sdk_method_not_allowed"
+    if status == 406:
+        return "sdk_accept"
+    if status == 415 or (status == 400 and prefix == b"Invalid Content-Type header"):
+        return "sdk_content_type"
+    if status == 404:
+        return "sdk_unknown_session"
+    if status == 400:
+        match = re.match(rb'^\{"jsonrpc":"2.0","id":"server-error","error":\{"code":(-?[0-9]{1,8}),"message":"', prefix)
+        if match:
+            code = int(match[1])
+            if code == -32700:
+                return "sdk_invalid_json"
+            if code == -32602:
+                return "sdk_invalid_jsonrpc"
+            message_prefix = prefix[match.end():]
+            if code == -32600 and message_prefix.startswith(b"Bad Request: Missing session ID\""):
+                return "sdk_missing_session"
+            if code == -32600 and message_prefix.startswith(b"Bad Request: Unsupported protocol version: "):
+                return "sdk_protocol_version"
+    return "sdk_other"
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", strict=True)]
 
 # An in-process capability, never accepted from JSON or a logger's name. Only
@@ -87,6 +167,8 @@ def _bounded_audit_payload(payload: dict) -> dict | None:
         return None
     if status is not None and (type(status) is not int or not 100 <= status <= 599):
         return None
+    if status == 401 and consumer is not None and consumer.startswith("github:"):
+        return None
     safe = {
         "request_id": request_id, "consumer": consumer, "tool": tool,
         "outcome": outcome, "duration_ms": duration,
@@ -111,6 +193,19 @@ def _bounded_audit_payload(payload: dict) -> dict | None:
         if consumer is not None or tool is not None or payload.get("code") not in OAUTH_AUDIT_CODES:
             return None
         safe["route"] = route
+    for field, allowed in (
+        ("method", AUDIT_METHODS), ("path_class", AUDIT_PATH_CLASSES),
+        ("refusal_reason", AUDIT_REFUSALS), ("protocol_version", AUDIT_PROTOCOL_VERSIONS),
+    ):
+        if field in payload:
+            value = payload[field]
+            if type(value) is not str or value not in allowed:
+                return None
+            safe[field] = value
+    if "session_id_present" in payload:
+        if type(payload["session_id_present"]) is not bool:
+            return None
+        safe["session_id_present"] = payload["session_id_present"]
     return safe
 
 
@@ -249,6 +344,9 @@ class ConsumerKeyEdgeMiddleware:
         self._requests = {}
 
     async def _reject(self, send, status: int, code: str, retry: int | None = None):
+        refusal = _edge_refusal_context.get()
+        if refusal is not None:
+            refusal[0] = code
         headers = [(b"content-type", b"application/json"), (b"cache-control", b"no-store")]
         if status == 401:
             challenge = (
@@ -276,6 +374,10 @@ class ConsumerKeyEdgeMiddleware:
         consumer_token = consumer_context.set(None)
         scope.pop("authenticated_consumer", None)
         started, status = time.monotonic(), None
+        attribution = _transport_attribution(scope)
+        edge_refusal = ["none"]
+        edge_token = _edge_refusal_context.set(edge_refusal)
+        response_prefix = bytearray()
 
         async def audited_send(message):
             nonlocal status
@@ -285,12 +387,27 @@ class ConsumerKeyEdgeMiddleware:
                 # trusted enum before the audit schema's exact-integer check.
                 if type(status) is HTTPStatus:
                     status = status.value
+            elif (message["type"] == "http.response.body" and status is not None
+                    and 400 <= status < 500 and attribution["path_class"] == "mcp"
+                    and edge_refusal[0] == "none"):
+                response_prefix.extend(message.get("body", b"")[:512 - len(response_prefix)])
             await send(message)
 
         try:
             return await self._admit(scope, receive, audited_send)
         finally:
             consumer = scope.get("authenticated_consumer")
+            refusal_reason = "none"
+            if status is not None and 400 <= status < 500:
+                refusal_reason = edge_refusal[0]
+                if refusal_reason == "none":
+                    refusal_reason = (
+                        scope.get("oauth_refusal_code", "oauth_method_not_allowed" if status == 405
+                                  else "oauth_admission_denied") if oauth_route
+                        else _sdk_refusal(status, bytes(response_prefix))
+                        if attribution["path_class"] == "mcp" else "app_other"
+                    )
+            response_prefix.clear()
             if oauth_route and (status is None or status >= 400):
                 fallback = (
                     "oauth_outer_error" if status is None or status >= 500
@@ -308,10 +425,12 @@ class ConsumerKeyEdgeMiddleware:
                     else ("denied" if status >= 400 else "success"),
                     "status": status,
                     "duration_ms": round((time.monotonic() - started) * 1000, 3),
+                    **attribution, "refusal_reason": refusal_reason,
                 },
             )
             consumer_context.reset(consumer_token)
             request_id_context.reset(context_token)
+            _edge_refusal_context.reset(edge_token)
 
     async def _admit(self, scope, receive, send):
         if scope["type"] == "lifespan":

@@ -327,7 +327,7 @@ assert attempts == []
     assert len(rows) == 7
     grouped = {}
     for row in rows:
-        assert set(row) <= {"request_id", "consumer", "tool", "outcome", "duration_ms", "status", "code", "google_requests"}
+        assert set(row) <= {"request_id", "consumer", "tool", "outcome", "duration_ms", "status", "code", "google_requests", "method", "path_class", "refusal_reason", "session_id_present", "protocol_version"}
         assert len(row["request_id"]) == 32 and int(row["request_id"], 16) >= 0
         assert row["duration_ms"] >= 0
         grouped.setdefault(row["request_id"], []).append(row)

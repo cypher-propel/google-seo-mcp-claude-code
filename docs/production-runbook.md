@@ -89,10 +89,10 @@ existing protected read-only `/run/secrets` mount. Do not put real client identi
 secrets, GitHub logins or client domains into Git, examples or qualification copy.
 No GitHub access token is retained or accepted as an MCP bearer token.
 
-The authoritative OAuth vault location is Infisical project `service-credentials`,
-environment `prod`, folder `/google-seo-mcp` (CEO, 2026-12-07). There is no
-Infisical project `cypher`. This location applies to this section's two OAuth
-pairs, not to the historical Bing custody instructions below.
+The authoritative vault location is Infisical project `service-credentials`,
+environment `prod`, folder `/google-seo-mcp` (CEO, 2026-12-07). Use this location
+for this section's two OAuth pairs and the existing Bing key named
+`BING_WEBMASTER_API_KEY` below.
 
 The CEO has enrolled `GOOGLE_SEO_GITHUB_CLIENT_ID` and
 `GOOGLE_SEO_GITHUB_CLIENT_SECRET` there; the approved operator materializes them
@@ -112,7 +112,6 @@ UID readability without showing contents, lengths, hashes or values.
 
 Before retrieval, verify that the existing approved materializing identity can
 read these four names at `service-credentials` / `prod` / `/google-seo-mcp`.
-The historical `cypher-agent` Bing authorization does not establish this grant.
 If no approved helper and folder-scoped reader are established, stop and ask the
 Coordinator to obtain the CEO/vault administrator's approval for that exact read
 scope and the production operator's root installation step. Do not build a new
@@ -552,16 +551,18 @@ listing and successful HTTP dispatch are not provider qualification.
 
 ### Operator key-only custody and fresh provider admission
 
-The operator enrolls the **EXISTING** Bing Webmaster key in Infisical project
-`cypher`, environment `prod`, named `BING_WEBMASTER_API_KEY`. Do not generate,
-delete or regenerate a key: it is user-wide and may serve other integrations.
+The CEO operator enrolls the **EXISTING** Bing Webmaster key in Infisical project
+`service-credentials`, environment `prod`, folder `/google-seo-mcp`, named
+`BING_WEBMASTER_API_KEY`. Do not generate, delete or regenerate a key: it is
+user-wide and may serve other integrations.
 This is a vault name, not a runtime env-key contract. Agents/consumers never
 receive the value. No secret value belongs in Git, Compose, `.env`, image layers,
 CLI arguments, logs, transcripts, task records or qualification artifacts.
 
-Only after the resume gate may the approved injector materialize a strict JSON
-credential document: exactly `version` (integer `1`) and `api_key` (bounded,
-nonempty string; no control characters), maximum **16 KiB** file size. Do not
+Only after the resume gate does the CEO operator install the credentials through
+the approved secrets mechanism as a strict JSON document: exactly `version`
+(integer `1`) and `api_key` (bounded, nonempty string; no control characters),
+maximum **16 KiB** file size. Do not
 paste a literal key or a placeholder credential document into this runbook.
 The key document rejects unknown fields, duplicate JSON keys and invalid schemas.
 The retired policy document is not read or an authorizer; leftover-file retirement
@@ -712,11 +713,13 @@ The following numbered sequence is **historical only**, not future authorization
    materialization, wiring or live Bing call yet. Automatic completion notices,
    technical PASS, premature enrollment or general approval do not resume work.
 5. **Only a subsequent Coordinator key-enrolled record after that HOLD** permits
-   phase 6. Validate that exact authority/qualified digest/config first. Then use
-   the existing approved `cypher-agent` identity to fetch only the named Infisical
-   `cypher`/`prod` secret, wire the protected outside-Git file and exact policy in
-   the confirmed deployed layout, and explicitly recreate only google-seo. Do not
-   change the hash-only consumer registry; read back **byte identity** plus metadata
+   phase 6. Validate that exact authority/qualified digest/config first. The CEO
+   operator installs the existing `BING_WEBMASTER_API_KEY` from Infisical project
+   `service-credentials`, environment `prod`, folder `/google-seo-mcp`, through
+   the approved secrets mechanism into the protected outside-Git credential file.
+   Wire that file and exact policy in the confirmed deployed layout, and explicitly
+   recreate only google-seo. Do not change the hash-only consumer registry;
+   read back **byte identity** plus metadata
    and unchanged sibling state after wiring/recreation. Keep required=false until
    separately authorized grant/provider qualification; local available is not it.
 6. Phase 7 live budget: sequential, **at most one call per Bing tool (11 total),
@@ -945,6 +948,58 @@ and health/restart/resource state; Uvicorn may re-raise SIGTERM after graceful
 cleanup, so retain the observed signal result plus shutdown evidence. Check
 read-only mounts, no socket/HOME, user, caps, limits and logging with narrowly
 projected inspect output; never dump full container environment/configuration.
+
+## Transport audit attribution
+
+Every HTTP transport record keeps its existing request ID, authenticated consumer,
+null tool, outcome, status and duration. Tool records and the OAuth-only `route`
+field retain their existing rules. Transport records add only these bounded fields:
+
+- `method`: `GET`, `POST`, `DELETE`, `HEAD`, `OPTIONS`, `PUT`, `PATCH`, or `other`.
+- `path_class`: `mcp` (both aliases), `healthz`, `well_known` (the
+  `/.well-known/` namespace), `/register`, `/authorize`, `/token`,
+  `/auth/callback`, or `other`. `/readyz` is `other`. No raw path or query is logged.
+- `session_id_present`: JSON boolean for header presence, including an empty header.
+  Never the session ID. Duplicate protocol headers classify as `other`.
+- `protocol_version`: `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25`,
+  `absent`, or `other`, from the protocol header only, not initialize parameters.
+- `refusal_reason`: `none` for non-4xx; otherwise the exact edge rejection code,
+  an existing bounded OAuth refusal code, one SDK classification below, or
+  `app_other` for a non-MCP application refusal.
+
+Edge codes: `headers_too_large`, `invalid_request`, `unauthorized`,
+`untrusted_request`, `local_only`, `invalid_body_size`, `consumer_capacity`,
+`concurrency_limit`, `rate_limit`, `body_too_large`.
+
+SDK classes: `sdk_missing_session`, `sdk_unknown_session`, `sdk_protocol_version`,
+`sdk_accept`, `sdk_content_type`, `sdk_invalid_json`, `sdk_invalid_jsonrpc`,
+`sdk_method_not_allowed`, `sdk_other`.
+
+OAuth classes: `oauth_invalid_request`, `oauth_invalid_client`,
+`oauth_invalid_client_metadata`, `oauth_invalid_redirect_uri`,
+`oauth_invalid_target`, `oauth_invalid_grant`, `oauth_unsupported_grant_type`,
+`oauth_access_denied`, `oauth_temporarily_unavailable`, `oauth_admission_denied`,
+`oauth_method_not_allowed`, `oauth_outer_error`.
+
+The observer inspects at most 512 bytes of an MCP 4xx response in memory, across
+all response chunks, and discards the prefix before emitting the record. It maps
+only SDK status/code/fixed message prefixes; no body, raw error, header value,
+token, session ID, query or unauthenticated GitHub identity enters the audit.
+Unrecognized SDK failures are `sdk_other`, not a guessed cause. The logger's
+strict schema rejects unknown enum values and wrong scalar types.
+
+Example (all identifying and timing values invented):
+
+```json
+{"request_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","consumer":"example-consumer","tool":null,"outcome":"denied","status":400,"duration_ms":2.5,"method":"POST","path_class":"mcp","session_id_present":false,"protocol_version":"other","refusal_reason":"sdk_protocol_version"}
+```
+
+The production composition remains stateless. A valid GET without a session may
+open a 200 event stream; an unknown-session DELETE returns 405 because termination
+is unsupported; a stale-session POST may succeed. Do not interpret session-header
+presence as session validity, or change to stateful mode to manufacture refusals.
+After an approved release, inspect the next real connector run and group by these
+fields. These diagnostics cannot recover the cause of historical pre-release 400s.
 
 ## ARCHIVE — initial rollout, canary and rollback sequence
 
