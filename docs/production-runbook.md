@@ -312,7 +312,7 @@ its key/snapshots. No automatic retirement, project/principal deletion or rotati
 Live acceptance is Coordinator-only: obtain exact GSC and GA4 pilot identifiers
 from the Coordinator's source-validated inventories, not the first result, display
 name or guessed domain/resource. Independently compare both account inventories
-with the complete union; confirm Seacoast's exact identifiers and budget each read.
+with the complete union; confirm the test property’s exact identifiers and budget each read.
 Cross-provider legs may select different eligible accounts. Bing inventory/agency
 ownership attestation is separate from Google consent. Missing facts block live
 acceptance. Preserve all existing consumer keys; no rotation/re-enrollment to pass.
@@ -649,11 +649,11 @@ same catalog. The Bing helper's business-call scope remains exactly eleven Bing
 reads; admitting six PageSpeed names does not add provider calls to either smoke.
 Do not treat a source import or an old installed manifest as new-image proof.
 
-`scripts/smoke_bing.py` keeps its closed eleven names, fixed hosted origin and
-explicit Kelley pilot; this existing restricted pilot is not a first-property
-selector or authorization to substitute Seacoast/another site. The Coordinator
-must confirm that exact pilot for this invocation; any different pilot requires
-separate disposition, not a source edit or invented ID. Live mode requires the
+`scripts/smoke_bing.py` keeps its closed eleven names and fixed hosted origin.
+The operator must supply the approved verified pilot site with `--site "$BING_SMOKE_SITE"`
+(or `--pilot`); there is no default site. Confirm the exact site for this invocation
+with the Coordinator. The qualification receipt must bind the same site. Never
+select the first discovered site or substitute another property. Live mode requires the
 trusted parent qualification receipt before bearer lookup/network, parent readback
 of exact qualified image/revision/composition and explicit live-budget authority.
 The receipt is not cryptographic authorization. Preserve HOLD and a subsequent
@@ -723,7 +723,8 @@ The following numbered sequence is **historical only**, not future authorization
    no retries**, plus exactly one `gsc_site_snapshot` and one `serp_check` incumbent
    check under this gate. Pin `https://google-seo.mcp.propel.marketing/mcp`, reject
    redirects/proxies and validate target before process-only smoke bearer injection.
-   Require the explicit `https://kelleyconstructioninc.com/` verified pilot from
+   Require the operator-supplied pilot site (`--site "$BING_SMOKE_SITE"`), exactly
+   as approved and recorded in the qualification receipt, to be verified in
    the single discovery call; never select the first discovered site. Abort if
    absent/unverified. Use approved page/query/sitemap selectors; unavailable
    selectors mean deferred checks, not writes or extra calls to manufacture data.

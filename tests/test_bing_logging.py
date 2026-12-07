@@ -31,7 +31,7 @@ from google_seo_mcp import server
 from google_seo_mcp.bing import auth, tools
 from google_seo_mcp.runtime_config import load_runtime_config
 from google_seo_mcp.consumer_auth import ConsumerKeyRegistry, ConsumerKeyEdgeMiddleware
-SITE = 'https://kelleyconstructioninc.com/'
+SITE = 'https://pilot.example.com/'
 KEY = 'synthetic-privacy+/"é-9372'
 PRIVATE = 'SYNTHETIC_BING_BODY_PRIVATE'
 variants = [KEY, quote(KEY, safe=''), quote(quote(KEY, safe=''), safe=''),

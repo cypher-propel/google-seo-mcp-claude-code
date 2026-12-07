@@ -14,7 +14,7 @@ from google_seo_mcp.bing.models import BingToolRequest
 from google_seo_mcp.bing.normalization import normalize_bing_rows
 from google_seo_mcp.bing.wire_models import RawBingQueryStats
 
-SITE = "https://kelleyconstructioninc.com/"
+SITE = "https://pilot.example.com/"
 SYNTHETIC_ROW = {
     "Date": "/Date(1704067200000)/",
     "Clicks": 2,

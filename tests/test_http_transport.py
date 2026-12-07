@@ -29,7 +29,7 @@ PAGESPEED6 = frozenset({
     "lighthouse_seo_score", "crux_current",
 })
 EXPECTED52 = OLD35 | BING11 | PAGESPEED6
-PILOT = 'https://kelleyconstructioninc.com/'
+PILOT = 'https://pilot.example.com/'
 BING_PRIVATE = 'SYNTHETIC_BING_KEY_NOT_ENROLLED+/=%'
 PRIVATE = 'SYNTHETIC_PRIVATE_ARGUMENT_AND_UPSTREAM_EXCEPTION'
 HARNESS = r'''import builtins

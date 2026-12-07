@@ -22,7 +22,7 @@ from google_seo_mcp.bing.auth import BingAuthError, BingCredentialLoader, config
 from google_seo_mcp.bing.client import BingClientError, BingReadClient
 from google_seo_mcp.bing.models import BingCredentialDocument, BingOperation, BingToolRequest
 
-SITE = "https://kelleyconstructioninc.com/"
+SITE = "https://pilot.example.com/"
 KEY = 'synthetic-key+/"é-9372'
 DATE = "/Date(1704067200000-0700)/"
 QUERY = dict(Date=DATE, Clicks=2, Impressions=8, Query="steel & concrete café",

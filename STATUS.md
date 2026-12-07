@@ -104,7 +104,7 @@ The approved before/after comparison returns 2,099 identical ordered rows.
 The one-day paging case returns 5,000 unique keys and directly observed batches
 (offset/requested/returned) 0/5,000/5,000 then 5,000/5,000/0. The two-day case
 returns 7,977 unique keys, with batches 0/5,000/5,000 then 5,000/5,000/2,977.
-Both Majestic audit records report `google_requests=6`; that counter includes
+Both audit records for the large test property report `google_requests=6`; that counter includes
 Google routing/discovery sends and is not just the two analytics batches.
 
 This package changes documentation only. The runbook now names the approved
