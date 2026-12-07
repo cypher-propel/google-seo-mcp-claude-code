@@ -42,7 +42,9 @@ P7 review/verification correction: retain the existing 4,096-character team-clie
 ID admission limit (a first draft incorrectly capped lookup at 256). The new
 regression pins compatibility. The first full run found only the exact runtime
 field census missing github_allowed_logins; extend that explicit expected set,
-not the validator or the test's strict equality. Rerun the final full suite.
+not the validator or the test's strict equality. The final full suite passes
+5,089 cases with one intentional installed-runtime skip; that exact identity
+passes separately. Installed-wheel OAuth/paging subset passes 103 cases.
 
 ## P4b — Coordinator disposition and documentation boundary
 
