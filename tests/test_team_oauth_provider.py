@@ -168,7 +168,6 @@ def test_flow_hash_only_reconstruct_refresh_and_replay(setup, basic):
         {"code_challenge_method": ""},
         {"code_challenge": "short"},
         {"client_id": "https://evil.example.test/client.json"},
-
     ],
 )
 def test_authorize_rejections(setup, overrides):

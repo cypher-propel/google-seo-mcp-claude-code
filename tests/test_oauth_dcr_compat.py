@@ -3,6 +3,7 @@ import asyncio
 import base64
 import json
 import logging
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from starlette.applications import Starlette
@@ -117,7 +118,6 @@ def test_nonlisted_and_empty_allowlist_refuse_every_client_type(composition, met
     with TestClient(app, base_url=BASE, follow_redirects=False) as browser:
         info = register(browser, token_endpoint_auth_method=method).json()
         started = begin(browser, client_id=info['client_id'], scope='claudeai')
-        from urllib.parse import parse_qs, urlsplit
         state = parse_qs(urlsplit(started.headers['location']).query)['state'][0]
         denied = browser.get('/auth/callback', params={'state': state, 'code': 'invented-private-code'})
         assert denied.status_code == 401 and 'location' not in denied.headers
@@ -127,6 +127,8 @@ def test_nonlisted_and_empty_allowlist_refuse_every_client_type(composition, met
         assert rpc(browser, 'invented-private-code').status_code == 401
     rows = [json.loads(line) for line in app._test_audit_stream.getvalue().splitlines()]
     assert any(r.get('route') == '/auth/callback' and r['code'] == 'oauth_access_denied' for r in rows)
+    assert 'invented-person' not in app._test_audit_stream.getvalue()
+    assert 'invented-private-code' not in app._test_audit_stream.getvalue()
     assert len(calls) == 2
 
 
@@ -152,7 +154,8 @@ def audit_rows(app):
 
 @pytest.mark.parametrize('route,method', [('/register', 'POST'), ('/authorize', 'GET'),
                                         ('/token', 'POST'), ('/auth/callback', 'GET')])
-@pytest.mark.parametrize('failure', ['malformed', 'admission', 'oversize', 'method', 'outer'])
+@pytest.mark.parametrize('failure', ['malformed', 'admission', 'oversize', 'method', 'outer',
+                                    'headers', 'duplicate_authorization', 'stream', 'duplicates'])
 def test_every_route_refusal_has_safe_reason_in_established_sink(composition, monkeypatch, route, method, failure):
     app, _, _, _ = composition
     sentinel = 'invented-private-payload-login-code-token'
@@ -162,6 +165,17 @@ def test_every_route_refusal_has_safe_reason_in_established_sink(composition, mo
             kwargs['headers'] = {'Origin': 'https://untrusted.example.test/' + sentinel}
         elif failure == 'oversize':
             kwargs['headers'] = {'Content-Length': '16385'}
+        elif failure == 'headers':
+            kwargs['headers'] = {'X-Untrusted': sentinel * 1000}
+        elif failure == 'duplicate_authorization':
+            kwargs['headers'] = [('Authorization', sentinel), ('Authorization', sentinel)]
+        elif failure == 'stream':
+            kwargs['content'] = iter((b'x' * 16385,))
+        elif failure == 'duplicates':
+            kwargs['params'] = [('state', sentinel), ('state', sentinel)]
+            if method == 'POST':
+                kwargs['content'] = 'client_id=x&client_id=y'
+                kwargs['headers'] = {'Content-Type': 'application/x-www-form-urlencoded'}
         elif failure == 'method':
             method = 'DELETE'
         elif failure == 'outer':
@@ -183,7 +197,9 @@ def test_every_route_refusal_has_safe_reason_in_established_sink(composition, mo
     row = rows[0]
     assert row['route'] == route and row['code'] in OAUTH_AUDIT_CODES
     expected = {'admission': 'oauth_admission_denied', 'oversize': 'oauth_admission_denied',
-                'method': 'oauth_method_not_allowed', 'outer': 'oauth_outer_error'}
+                'method': 'oauth_method_not_allowed', 'outer': 'oauth_outer_error',
+                'headers': 'oauth_admission_denied', 'duplicate_authorization': 'oauth_admission_denied',
+                'stream': 'oauth_admission_denied'}
     if failure in expected:
         assert row['code'] == expected[failure]
     assert row['consumer'] is None and row['tool'] is None
@@ -218,3 +234,50 @@ def test_audit_schema_refuses_unbounded_route_reason_and_login():
 def test_scope_normalization_does_not_bypass_metadata_bounds_or_types(setup, scope):
     _, browser, _, _, _ = setup
     assert register(browser, scope=scope).status_code == 400
+
+
+@pytest.mark.parametrize('method', METHODS[1:])
+def test_confidential_auth_refusals_never_log_credentials_or_codes(composition, method):
+    app, _, _, _ = composition
+    with TestClient(app, base_url=BASE, follow_redirects=False) as browser:
+        info = register(browser, token_endpoint_auth_method=method).json()
+        code, _ = finish(browser, begin(browser, client_id=info['client_id']))
+        assert redeem(browser, info, code, secret='invented-private-wrong-secret').status_code == 401
+        tokens = redeem(browser, info, code).json()
+        assert rotate(browser, info, tokens['refresh_token'], secret='invented-private-wrong-secret').status_code == 401
+    rows = audit_rows(app)
+    assert len(rows) == 2
+    assert all(row['route'] == '/token' and row['code'] == 'oauth_invalid_client' for row in rows)
+    text = app._test_audit_stream.getvalue()
+    for value in (info['client_id'], info['client_secret'], code, tokens['access_token'],
+                  tokens['refresh_token'], 'invented-private-wrong-secret', 'invented-person'):
+        assert value not in text
+
+
+def test_omitted_method_stays_public_and_metadata_advertises_all_methods(setup):
+    _, browser, _, _, _ = setup
+    supported = browser.get('/.well-known/oauth-authorization-server').json()
+    assert set(supported['token_endpoint_auth_methods_supported']) == set(METHODS)
+    info = register(browser, scope='claudeai').json()
+    assert info['token_endpoint_auth_method'] == 'none'
+    assert not info.get('client_secret')
+    code, _ = finish(browser, begin(browser, client_id=info['client_id'], scope='claudeai'))
+    assert redeem(browser, info, code, method='client_secret_post', secret='invented-not-public').status_code == 401
+    assert redeem(browser, info, code, method='client_secret_basic', secret='').status_code == 401
+    assert redeem(browser, info, code).json()['scope'] == 'mcp'
+
+
+@pytest.mark.parametrize('method', METHODS)
+def test_each_dynamic_method_preserves_pkce_resource_client_binding(setup, method):
+    _, browser, _, _, _ = setup
+    info = register(browser, token_endpoint_auth_method=method).json()
+    other = register(browser, token_endpoint_auth_method=method).json()
+    assert begin(browser, client_id=info['client_id'], code_challenge_method='plain').status_code == 400
+    assert begin(browser, client_id=info['client_id'], resource=BASE + '/other').status_code == 400
+    code, _ = finish(browser, begin(browser, client_id=info['client_id']))
+    fields, headers = credentials(info)
+    for overrides in ({'code_verifier': 'w' * 64}, {'resource': BASE + '/other'},
+                      {'code_verifier': ''}, {'resource': ''}):
+        assert browser.post('/token', data=token_data(code, fields) | overrides, headers=headers).status_code == 400
+    assert redeem(browser, other, code).status_code == 400
+    assert redeem(browser, info, code).status_code == 200
