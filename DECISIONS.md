@@ -4,6 +4,14 @@
 
 Own the single Google request ContextVar in consumer_auth; clients re-exports that same object for existing callers. Count once immediately before each admitted requests transport send. Keep P2's one set/reset pair and paging context; remove P3's duplicate reset. Use one SAFE_AUDIT_CODES union, including credentials_changed, and P2's 0–2**63-1 integer audit envelope (an audit scalar bound, not permission to send that many requests). Retain P2 safe errors/piecewise output scanning and all P3 admission/routes/buckets. Preserve stricter P3 audit value assertions; no existing test is weakened. Keep both historical project records below.
 
+## PI — qualification and handoff
+
+Merged implementation `3ddbdab` passed 5,064 source cases with one intentional installed-runtime skip; the exact skip passes in the isolated exact-lock runtime. The installed-wheel OAuth/hosted/PI subset passes 78 cases. Fresh collection has 5,065 unique cases and every identity has passing execution. No test was removed, relaxed or bypassed; P2's three acceptance files and P3's three OAuth/admission files are byte-identical to their accepted branches. No runtime dependency, lock or Dockerfile change. No new third-party code was adopted; accepted execution paths and the merge diff were reviewed, not a new repository-wide vulnerability audit.
+
+Use source-suite mode with executable task-owned basetemp, plus independent installed-wheel subset and strict runtime inventory as accepted for P3. Source tests require checkout imports; installed proof excludes src from PYTHONPATH. The installed package and wheel each match all 86 source/data files. Host Python 3.12.13 is not final production-image qualification. CI has no declared workflow and GitHub returns no check contexts; do not call empty pending a pass.
+
+No open decision request. Coordinator reviews this evidence composition and opens the integration PR superseding #12/#13. Neither old PR is closed and main is not merged here. All live staging and promotion criteria retain their existing phase and authority. Validation artifacts are handed off until expiry 2026-12-21; worktrees/branches are not deleted.
+
 ## PI — proof composition
 
 The new combined test initially failed because fixture setup replaced the registry before ASGI construction, then because it assumed structuredContent although this registered handler returns TextContent. Considered three paths: reuse the established fixtures with correct setup order and parse the existing text response; construct an independent app/provider harness; or split identity and paging proof into separate tests. Choose the first: it is the smallest real end-to-end test and retains OAuth admission, SDK, router, transport and actual audit sink. No application change or weakened acceptance is needed; rejected runs remain in external logs for Coordinator review.

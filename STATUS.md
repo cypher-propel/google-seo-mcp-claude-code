@@ -1,12 +1,26 @@
 # Integration status
 
-## PI — integration in progress
+## PI — PASS, integration ready for Coordinator review
+
+Verified implementation: `3ddbdabb74bde177a168c0f2f86b125526349bea`. Real merge commits: `b858380` (P2) then `3ddbdab` (P3); both accepted tips are ancestors. Only `feat/gsc-team-integration` is pushed; main remains `36f6ba8`.
+
+- Complete merged suite: **5,064 passed, 1 skipped**, zero failures/errors, 599.09 seconds. The exact skipped installed-runtime inventory case passes separately. All 5,065 collected identities have passing execution across the runs; overlapping subsets are not added to the total.
+- Installed-wheel subset: **78 passed** (43 OAuth, 34 P2 hosted-path, one PI cross-feature case), zero skips/failures. All 86 installed application files match merged source; Python 3.12.13, MCP 1.30.0, unchanged runtime lock.
+- New PI test signs in through offline GitHub responses, makes two multi-batch GSC paging calls through actual HTTP admission/SDK/router/guarded transport, and checks exact per-call counts and `github:invented-person` audits in the actual safe sink. One shared counter object, no cumulative leakage.
+- Eight conflicted files resolved without dropping behavior or weakening tests. One audit code union and one counter owner (`consumer_auth`); P2 output scanning/error propagation and P3 OAuth admission/routes/buckets remain.
+- GitHub reports zero check runs/status contexts (empty combined pending), not hosted CI success. No workflow is declared. One inherited Starlette TestClient deprecation warning. No open decision request.
+
+Evidence: `/home/propel/work/google-seo-large-queries/out/PI-report.md`, `PI-test-summary.json`, `PI-full.{log,xml}`, `PI-wheel.{log,xml}`, `PI-runtime.{log,xml}`, and `PI-installed-provenance.json`. PR description: `PI-pr-description.md`; explicitly supersedes PRs #12 and #13. Final documentation commit does not change tested code/tests/build inputs.
+
+Next: Coordinator opens/reviews the integration PR, then dispatches Phase 4. No production/container/live Google/live GitHub OAuth checks were run; staging, real sign-in, Windows and promotion acceptance remain later phases. No consumer skill update; rebuild the server package/image for authorized staging and refresh cached tool metadata at approved promotion. Worktree retained per dispatch; task validation artifacts handed off with expiry 2026-12-21.
+
+## PI — plan and readiness
 
 Readiness PASS for this bounded Direct / Production internal service package: approved PRD-v4 and accepted P2/P3 branches. No new scope or deployment authority.
 
 Plan (four-hour budget): merge P2 then P3 preserving history; unify counter and audit schema while retaining all paging/OAuth controls (AC-1–6, AC-11, offline AC-7); add OAuth-user paging/audit coverage; run complete source suite with executable task-owned basetemp plus installed-wheel OAuth and hosted paging; push only the integration branch and hand off evidence. Live staging/production checks are excluded.
 
-Historical package results follow; PI verification will be recorded above them.
+Historical package results follow; the PI result above is the current integration state.
 
 # P2 — PASS, ready for Coordinator review
 
