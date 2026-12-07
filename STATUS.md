@@ -1,5 +1,41 @@
 # Integration status
 
+## P9 — ISSUES_FOUND; close-out changes verified
+
+Readiness PASS for the bounded package under approved PRD-v5, Direct / Production
+internal service; branch chore/close-out from e8807a1, two-hour budget. Completed
+repository cleanup and redacted PRD filing (Phase 6), candidate-only transport
+diagnosis (FR-7) and full regression verification (AC-5.4). Only documentation and
+two file removals change; application/tests/scripts/build recipes are unchanged.
+
+Filed [the public PRD](docs/planning/v1/PRD.md). Removed tracked ORIGIN.md and
+unused deploy/image-build/google_seo_mcp-0.8.5-py3-none-any.whl. The Dockerfile
+already builds from current source. Local ignored worktree custody remains.
+Full source suite: 5,166 passed, 1 intentional installed-runtime skip, zero
+failures/errors in 629.40 seconds. That exact identity passes separately; all
+5,167 full-suite identities have passing execution. All 86 existing qualified
+installed application/data members equal this branch. Counts are not summed.
+
+[Transport diagnosis](docs/mcp-transport-diagnostics.md): SDK initialize/list/ping
+succeeds; GET stream 200, DELETE 405 and stale-session POST 200. Unsupported
+version POST returns 400, but the historical requests' method/route/cause remain
+unverified. DR-P9-01 requests a small separately scoped diagnostic follow-up;
+no client-impacting fault or harmless explanation is established.
+DR-P9-02 requests separate sanitization/disposition of inherited client markers
+in legacy docs/scripts/tests; P9 adds none. See [decisions](DECISIONS.md).
+
+No production change, image build, server-code change, merge, force push or
+branch deletion. Production/new-candidate IDs/images/start times remain unchanged
+and healthy; candidate-only synthetic authentication fixture removed/read back.
+No live GitHub/Google calls. No consumer skill/package update or reconnect needed.
+Coordinator reviews out/P9-pr-description.md with base feat/gsc-team-integration,
+resolves the two findings and owns Phase 6 merge/equivalence/closure. Prior
+acceptance records and the independent P10 disposition are not re-certified here.
+Local report/evidence: out/P9-report.md, P9-test-summary.json, P9-full.{log,xml},
+P9-runtime.{log,xml}, P9-candidate-probe.json, P9-readback.json, P9-public-audit.json.
+Task-owned worktree/test roots handed off through 2026-12-21; no runtime logs in Git.
+
+
 ## P8 — registration compatibility PASS; ready for Coordinator review
 
 Readiness PASS: CEO-approved PRD-v5 FR-7 / AC-7.7; Direct / Production internal

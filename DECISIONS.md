@@ -1,5 +1,49 @@
 # Decisions — integration
 
+## P9 — public filing, repository cleanup and transport uncertainty
+
+File the approved PRD-v5 content at docs/planning/v1/PRD.md per the close-out
+brief. Replace the CEO's real GitHub login with "the CEO's GitHub login" and
+replace client names/domain/URL selectors with generic client descriptions.
+Replace the CEO's first name with the role in credential-blocker prose. Retain
+all opaque Memory Bank references; none contains a client name. Preserve the
+approved requirements and historical chronology, including the AC-8.1 wording;
+the later CEO drop decision is tracked separately, not silently rewritten into
+this filed version. Later requirement changes require a new version folder.
+
+Remove ORIGIN.md from Git while preserving an ignored local worktree-custody
+note. Also remove deploy/image-build/google_seo_mcp-0.8.5-py3-none-any.whl: it is
+an obsolete generated artifact, not a current build input. Dockerfile lines
+29–45 already build and verify the application from src. No build recipe changes.
+No other tracked work-folder, runtime log or evidence output was found to remove.
+
+DR-P9-01 (OPEN, Coordinator): choose a small separately scoped privacy-safe
+method/route/refusal audit follow-up, a controlled ingress observation, or accept
+the unresolved minor diagnostic risk. Recommend the first. Candidate SDK traffic
+and explicit GET/DELETE/stale-session probes do not reproduce the reported 400s.
+Unsupported protocol versions do, but historical request headers/routes are not
+available. Do not call an unobserved cause harmless or prescribe a protocol fix.
+Full details: [transport diagnosis](docs/mcp-transport-diagnostics.md).
+
+DR-P9-02 (OPEN, Coordinator): dispatch a separate public-repository sanitization
+of inherited client-name/domain literals, or obtain the CEO's explicit disposition.
+A targeted baseline scan found known client markers already present in README,
+STATUS, the runbook, slideshow, the Bing smoke script and legacy tests. P9's new
+content introduces none. Recommend a bounded follow-up replacing fixtures with
+invented identifiers while preserving exact matching/admission tests, followed by
+the full suite. Do not alter scripts/tests or rewrite Git history in this
+otherwise documentation/file-removal package. No secret value was identified by
+this targeted marker check; it is not a whole-history secret scan.
+
+Use a short-lived synthetic access-record fixture only in the existing isolated
+candidate database to exercise the actual hosted transport without a recreate,
+key-registry rotation or real GitHub/Google calls. Keep plaintext in the probe
+process, remove its exact hash row in finally, and read back its absence. This
+fixture is not live OAuth acceptance. No auth configuration or server code changes.
+
+Phase 6 merge and main/production equivalence belong to the Coordinator after
+P9 review and the independent P10 result. P9 does not close the scope or thread.
+
 ## P8 — supersedes P7's public-only registration restriction
 
 Coordinator dispatch under approved PRD-v5 FR-7 / AC-7.7: accept public and
