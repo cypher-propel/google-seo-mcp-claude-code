@@ -38,6 +38,12 @@ changed auth/config/registration execution paths, not a fresh whole-repo securit
 scan. Stage only p4-cand-new with candidate-owned custody and state; leave production,
 p4-cand-old, their images and all agent/gateway profiles unchanged.
 
+P7 review/verification correction: retain the existing 4,096-character team-client
+ID admission limit (a first draft incorrectly capped lookup at 256). The new
+regression pins compatibility. The first full run found only the exact runtime
+field census missing github_allowed_logins; extend that explicit expected set,
+not the validator or the test's strict equality. Rerun the final full suite.
+
 ## P4b — Coordinator disposition and documentation boundary
 
 Apply `record_559b8b10b7354169`: use the explicitly approved domain selector for
