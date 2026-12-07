@@ -369,7 +369,7 @@ def test_discovery_only_approved_verified_and_codes_stripped():
     assert result.status == "ok"
     assert (result.source_rows, result.returned_rows, result.dropped_rows) == (4, 3, 0)
     assert [(r.url, r.is_verified) for r in result.records] == [
-        ("https://bing.com/", False), (SITE, True), ("https://new-public.com/", True)]
+        ("https://bing.com/", False), ("https://new-public.com/", True), (SITE, True)]
     assert "discard-code" not in result.model_dump_json()
     assert result.provider_completeness == "unknown" and len(seen) == 1
 
