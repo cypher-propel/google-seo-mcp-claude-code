@@ -217,6 +217,39 @@ def test_cookie_binding_and_state_single_use(setup):
     assert len(calls) == 2
 
 
+def test_omitted_pkce_parameters_cannot_issue_a_token(setup):
+    _, browser, _, _, calls = setup
+    params = {
+        "client_id": "invented-team",
+        "redirect_uri": oauth.REDIRECT_URI,
+        "response_type": "code",
+        "resource": BASE + "/mcp",
+        "code_challenge": CHALLENGE,
+        "code_challenge_method": "S256",
+    }
+    for field in ("code_challenge", "code_challenge_method"):
+        incomplete = {key: value for key, value in params.items() if key != field}
+        response = browser.get("/authorize", params=incomplete)
+        assert response.status_code == 400
+        assert response.json() == {"error": "invalid_request"}
+        assert not calls
+    code, _ = finish(browser, begin(browser))
+    response = browser.post(
+        "/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "client_id": "invented-team",
+            "client_secret": "invented-team-secret",
+            "redirect_uri": oauth.REDIRECT_URI,
+            "resource": BASE + "/mcp",
+        },
+    )
+    assert response.status_code == 400
+    assert response.json() == {"error": "invalid_request"}
+    assert exchange(browser, code).status_code == 200
+
+
 def test_rotation_invalidates_tokens_and_pending_codes(setup):
     provider, browser, factory, client_file, _ = setup
     code, _ = finish(browser, begin(browser))
