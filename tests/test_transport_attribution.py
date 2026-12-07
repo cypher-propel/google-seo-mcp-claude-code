@@ -12,8 +12,8 @@ from google_seo_mcp.consumer_auth import (
     AUDIT_METHODS, AUDIT_PATH_CLASSES, AUDIT_PROTOCOL_VERSIONS, AUDIT_REFUSALS,
     _bounded_audit_payload, _sdk_refusal, _transport_attribution,
 )
-from test_http_transport import LiveServer
-from test_consumer_auth import config, entry, perform
+from tests.test_http_transport import LiveServer
+from tests.test_consumer_auth import config, entry, perform
 from google_seo_mcp.consumer_auth import ConsumerKeyEdgeMiddleware, ConsumerKeyRegistry, EDGE_REFUSAL_CODES
 
 
