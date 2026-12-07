@@ -291,7 +291,7 @@ class LiveServer:
                 assert all((key not in self.logs() for key in self.keys.values()))
                 for line in self.logs().splitlines():
                     row = json.loads(line)
-                    assert set(row) <= {'request_id', 'consumer', 'tool', 'outcome', 'duration_ms', 'status', 'code', 'google_requests'}
+                    assert set(row) <= {'request_id', 'consumer', 'tool', 'outcome', 'duration_ms', 'status', 'code', 'google_requests', 'method', 'path_class', 'refusal_reason', 'session_id_present', 'protocol_version'}
                     assert len(row['request_id']) == 32
             finally:
                 if _owned_http_process is not None:

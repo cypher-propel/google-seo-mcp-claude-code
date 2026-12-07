@@ -1,5 +1,17 @@
 # Integration status
 
+## P12 — bounded audit and runbook correction; verification in progress
+
+Direct / Production internal service, under PRD-v5 observability and privacy
+controls and the Coordinator's three-hour P12 dispatch. Add bounded transport
+attribution, pinned-SDK regression, Bing vault correction, then full source and
+installed-runtime qualification and a separate p12-cand. No production changes.
+DR-P12-01 requests disposition of the all-4xx matrix: the stateless app correctly
+returns 200 for GET/no-session and stale-session POST, and 405 for DELETE. Preserve
+protocol behavior; do not manufacture errors. Real stateful SDK fixture coverage
+is supplemental only. Independent implementation and staging continue.
+
+
 ## P11 — PASS; public client fixtures removed, no runtime release
 
 Completed the bounded PRD-v5 public-source privacy correction, Direct /

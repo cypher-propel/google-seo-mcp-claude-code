@@ -1,5 +1,39 @@
 # Decisions — integration
 
+## P12 — bounded attribution, no protocol change
+
+DR-P12-01 (Coordinator decision requested): the requested all-4xx session matrix
+conflicts with the production stateless composition. Real local SDK/socket
+requests return GET/no-session 200, DELETE/unknown-session 405 and stale-session
+POST 200. Alternatives: accept diagnostic evidence of existing stateless behavior
+(recommended); test a separate stateful SDK fixture as supplemental classification
+proof; or request CEO-approved transport/session redesign. The supplemental real
+stateful SDK fixture proves missing/unknown session classifiers, but is not a
+production-equivalent app or acceptance substitute. No criterion is silently waived.
+Continue independent fields, runbook, regression and candidate work.
+
+Preserve all admission and OAuth route rules. Add method/path_class/presence/
+header-version/refusal enums only; inspect at most 512 response bytes for an MCP
+4xx and emit no response text. Use exact edge rejection codes. SDK INVALID_REQUEST
+is shared, so distinguish fixed SDK message prefixes without storing suffixes.
+Keep constant auxiliary space for header diagnostics; scan for truthful presence
+even beyond the admission count limit, without copying large names/values.
+
+Two offline successful-tool attempts using the shared fake LiveServer returned
+provider_unavailable despite valid HTTP/SDK exchange. Do not expand that fixture:
+options were repair its provider fake, use SDK initialize/list/ping locally, or
+prove real tool success on the required candidate. Choose the latter two. Retain
+failed focused outputs; live tool acceptance remains candidate-only. Extend only
+the explicit audit-field censuses in existing logging tests; preserve all privacy
+and exact-type assertions. Initial full runs started before final source freeze
+are diagnostic only, not final acceptance.
+
+Correct Bing custody to service-credentials / prod / /google-seo-mcp /
+BING_WEBMASTER_API_KEY; CEO enrolls/installs the existing key. Never fetch the vault,
+rotate credentials, modify production or reuse an earlier candidate's writable state.
+P12-owned artifacts/candidate are handed to Coordinator through 2026-12-21.
+
+
 ## P11 — current-tree client privacy; no runtime release
 
 Apply the Coordinator’s bounded follow-up under the approved PRD public-source
