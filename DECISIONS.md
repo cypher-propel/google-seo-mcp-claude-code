@@ -25,6 +25,16 @@ Unsupported protocol versions do, but historical request headers/routes are not
 available. Do not call an unobserved cause harmless or prescribe a protocol fix.
 Full details: [transport diagnosis](docs/mcp-transport-diagnostics.md).
 
+DR-P9-02 (OPEN, Coordinator): dispatch a separate public-repository sanitization
+of inherited client-name/domain literals, or obtain the CEO's explicit disposition.
+A targeted baseline scan found known client markers already present in README,
+STATUS, the runbook, slideshow, the Bing smoke script and legacy tests. P9's new
+content introduces none. Recommend a bounded follow-up replacing fixtures with
+invented identifiers while preserving exact matching/admission tests, followed by
+the full suite. Do not alter scripts/tests or rewrite Git history in this
+otherwise documentation/file-removal package. No secret value was identified by
+this targeted marker check; it is not a whole-history secret scan.
+
 Use a short-lived synthetic access-record fixture only in the existing isolated
 candidate database to exercise the actual hosted transport without a recreate,
 key-registry rotation or real GitHub/Google calls. Keep plaintext in the probe
