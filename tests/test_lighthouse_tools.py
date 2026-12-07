@@ -61,8 +61,8 @@ def run_audit(monkeypatch, payload, strategy="mobile"):
 
 @pytest.mark.parametrize("strategy", ["mobile", "desktop"])
 @pytest.mark.parametrize("site, image_score, image_bytes, cache_score, cache_count, css_score, css_bytes, ms", [
-    ("seacoast", 0.5, 47224, 1, 0, 1, 0, 65),
-    ("vistaprojects", 0, 611830, 0.5, 6, 0.5, 7592, 71),
+    ("primary_fixture", 0.5, 47224, 1, 0, 1, 0, 65),
+    ("fixtureproperty", 0, 611830, 0.5, 6, 0.5, 7592, 71),
 ])
 def test_fixture_speed_checks(monkeypatch, psi, strategy, site, image_score,
                               image_bytes, cache_score, cache_count, css_score, css_bytes, ms):
@@ -97,7 +97,7 @@ def test_fixture_speed_checks(monkeypatch, psi, strategy, site, image_score,
     assert checks["server_response"] == {"audit": AUDITS["server_response"], "ms": ms}
 
 
-@pytest.mark.parametrize("site", ["seacoast", "vistaprojects"])
+@pytest.mark.parametrize("site", ["primary_fixture", "fixtureproperty"])
 def test_top_ten_sorted_independently_and_totals_include_all_items(monkeypatch, psi, site):
     payload = psi[site]
     audits = payload["lighthouseResult"]["audits"]
@@ -126,7 +126,7 @@ def test_top_ten_sorted_independently_and_totals_include_all_items(monkeypatch, 
 
 @pytest.mark.parametrize("field, audit_id", AUDITS.items())
 def test_each_absent_audit_is_explicit(monkeypatch, psi, field, audit_id):
-    payload = psi["seacoast"]
+    payload = psi["primary_fixture"]
     del payload["lighthouseResult"]["audits"][audit_id.split(".")[0]]
     checks = run_audit(monkeypatch, payload)
     assert checks[field] == {"audit": audit_id, "status": "audit_absent"}
@@ -143,7 +143,7 @@ def test_missing_lighthouse_result_has_no_guessed_values(monkeypatch):
 
 @pytest.mark.parametrize("value", [False, None])
 def test_compression_value_not_inferred_from_overall_score(monkeypatch, psi, value):
-    payload = psi["seacoast"]
+    payload = psi["primary_fixture"]
     payload["lighthouseResult"]["audits"]["document-latency-insight"]["details"]["items"][
         "usesCompression"]["value"] = value
     assert run_audit(monkeypatch, payload)["text_compression"] == {
@@ -152,7 +152,7 @@ def test_compression_value_not_inferred_from_overall_score(monkeypatch, psi, val
 
 
 def test_missing_compression_check_is_absent(monkeypatch, psi):
-    payload = psi["seacoast"]
+    payload = psi["primary_fixture"]
     del payload["lighthouseResult"]["audits"]["document-latency-insight"]["details"][
         "items"]["usesCompression"]
     assert run_audit(monkeypatch, payload)["text_compression"] == {
@@ -169,7 +169,7 @@ def test_description_is_exact_and_returns_explains_image_sum():
 
 
 def test_other_tools_do_not_gain_speed_checks(monkeypatch, psi):
-    monkeypatch.setattr(tools, "call_psi", Mock(return_value=psi["seacoast"]))
+    monkeypatch.setattr(tools, "call_psi", Mock(return_value=psi["primary_fixture"]))
     for tool in (tools.lighthouse_core_web_vitals, tools.lighthouse_lcp_opportunities,
                  tools.lighthouse_compare_mobile_desktop, tools.lighthouse_seo_score):
         assert "speed_checks" not in json.dumps(tool("https://example.com/"))

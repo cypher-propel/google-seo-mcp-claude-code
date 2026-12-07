@@ -13,7 +13,7 @@ import pytest
 from google_seo_mcp.bing import auth
 
 _REAL_HTTPX_CLIENT = httpx.Client
-SITE = "https://kelleyconstructioninc.com/"
+SITE = "https://pilot.example.com/"
 KEY = "  SYNTHETIC-only+a%2Fb&quoted\"unicode-é  "
 
 
@@ -162,8 +162,8 @@ def test_verified_site_allowlist_denies_other_property(documents, monkeypatch):
     from google_seo_mcp.bing.models import BingOperation, BingToolRequest
     loader = configured(documents)
     monkeypatch.setattr(httpx, "Client", _REAL_HTTPX_CLIENT)
-    for site in ("https://other-public.com/", "http://kelleyconstructioninc.com/",
-                 "https://www.kelleyconstructioninc.com/", SITE.rstrip("/"), SITE + "path"):
+    for site in ("https://other-public.com/", "http://pilot.example.com/",
+                 "https://www.pilot.example.com/", SITE.rstrip("/"), SITE + "path"):
         monkeypatch.setattr(client, "_GLOBAL", client._Admission())
         sent = []
         def handler(req, _sent=sent):

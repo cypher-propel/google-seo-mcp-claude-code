@@ -24,7 +24,7 @@ from google_seo_mcp.bing.client import BingReadClient
 from google_seo_mcp.bing.models import BingCredentialDocument, BingOperation, BingReadResult
 from google_seo_mcp.runtime_config import ProductionRuntimeConfig
 
-SITE = "https://kelleyconstructioninc.com/"
+SITE = "https://pilot.example.com/"
 KEY = 'synthetic-tools+/"é-8271'
 DATE = "/Date(1704067200000-0700)/"
 QUERY = dict(Date=DATE, Clicks=2, Impressions=8, Query="steel & concrete café",
@@ -277,7 +277,7 @@ def test_invalid_site_url_window_fails_pre_io(overrides):
     ("bing_sitemap_details", "sitemap_url"),
 ])
 @pytest.mark.parametrize("selector", [
-    "https://other.com/page", "http://kelleyconstructioninc.com/page", "domain:bing.com",
+    "https://other.com/page", "http://pilot.example.com/page", "domain:bing.com",
     SITE + "page#frag", SITE + "../outside", SITE + "%252e%252e/outside",
     "http://10.0.0.1/", SITE + "x" * 2048, "\ud800", True,
 ])

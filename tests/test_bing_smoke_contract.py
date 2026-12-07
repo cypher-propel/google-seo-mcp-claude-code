@@ -81,7 +81,8 @@ def options(*args):
 
 
 class Peer:
-    def __init__(self, verified=True, selectors=False, reflection=False):
+    def __init__(self, verified=True, selectors=False, reflection=False, pilot=smoke.PILOT):
+        self.pilot = pilot
         self.requests = []
         self.calls = []
         self.verified = verified
@@ -99,17 +100,17 @@ class Peer:
                 assert name in OPERATIONS  # no_submit_fetch_or_auto_enroll: every path.
                 assert len(self.calls) <= 11
                 assert len({n for n, _ in self.calls}) == len(self.calls)
-                assert not args or args["site_url"] == smoke.PILOT
+                assert not args or args["site_url"] == self.pilot
                 rows = []
                 if name == "bing_list_sites":
                     rows = [
                         {"kind": "site", "url": "https://other.example/", "is_verified": True},
-                        {"kind": "site", "url": smoke.PILOT, "is_verified": self.verified},
+                        {"kind": "site", "url": self.pilot, "is_verified": self.verified},
                     ]
                 data = {
                     "status": "ok" if rows else "empty",
                     "operation": OPERATIONS[name],
-                    "site_url": None if name == "bing_list_sites" else smoke.PILOT,
+                    "site_url": None if name == "bing_list_sites" else self.pilot,
                     "extracted_at": "2026-01-08T00:00:00Z",
                     "records": rows,
                     "source_rows": len(rows),
@@ -180,6 +181,40 @@ def test_actual_outcomes_and_catalog_fail_closed(case):
     else:
         assert result["status"] == "FAIL"
         assert len(peer.calls) <= 1
+
+
+def test_missing_site_has_clear_error_before_io(monkeypatch, capsys):
+    def forbidden(*args, **kwargs):
+        pytest.fail("missing site must not start the smoke")
+
+    monkeypatch.setattr(smoke, "run", forbidden)
+    assert smoke.main([]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result == {"status": "FAIL", "error": "pilot_site_required_use_--site"}
+
+
+@pytest.mark.parametrize("verified", [True, False])
+def test_operator_supplied_site_is_used_and_must_be_verified(verified):
+    site = "https://operator.example.org/"
+    peer = Peer(verified=verified, pilot=site)
+    opts = options("--site", site, "--page-url", site + "approved")
+    result = run(peer, opts)
+    if verified:
+        assert result["status"] == "SYNTHETIC_ONLY"
+        assert peer.calls[1:]
+        assert all(args["site_url"] == site for _, args in peer.calls[1:])
+        assert result["tools"][1]["inputs"]["site_url"] == site
+    else:
+        assert result["error"] == "explicit_pilot_not_verified"
+        assert [name for name, _ in peer.calls] == ["bing_list_sites"]
+
+
+def test_operator_site_must_match_receipt_before_io(tmp_path):
+    opts = qualification_options(tmp_path, synthetic_qualification())
+    opts.pilot = "https://operator.example.org/"
+    result = run(Peer(), opts)
+    assert result["error"] == "invalid_qualification_receipt"
+    assert result["bing_sdk_calls"] == 0
 
 
 def test_explicit_pilot_not_first_discovered():

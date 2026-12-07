@@ -28,7 +28,7 @@ from google_seo_mcp.bing.wire_models import (
     RawBingUrlInfo,
 )
 
-SITE = "https://kelleyconstructioninc.com/"
+SITE = "https://pilot.example.com/"
 TOKEN = "/Date(1316156400000-0700)/"
 TRAFFIC = {"Date": TOKEN, "Clicks": 2, "Impressions": 8}
 QUERY = {

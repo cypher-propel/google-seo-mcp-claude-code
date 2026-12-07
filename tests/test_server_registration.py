@@ -20,7 +20,7 @@ from google_seo_mcp.runtime_config import ProductionRuntimeConfig, load_runtime_
 from google_seo_mcp.server import mcp
 from tests.test_production_tool_policy import BASELINE, BING_NAMES, EXPECTED, ORIGINAL_EXPECTED
 
-SITE = "https://kelleyconstructioninc.com/"
+SITE = "https://pilot.example.com/"
 # Accepted section 5: independent of manifest, discovery, enum and signatures.
 # Tool, provider method, required selector inputs, provider selector parameters.
 BING_ROUTES = [

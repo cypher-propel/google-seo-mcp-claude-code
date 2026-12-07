@@ -22,14 +22,14 @@ import stat
 from datetime import UTC, date, datetime
 from importlib.resources import files
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 TARGET = "https://google-seo.mcp.propel.marketing/mcp"
-PILOT = "https://kelleyconstructioninc.com/"
+PILOT = "https://pilot.example.com/"  # Synthetic fixture only; never a CLI default.
 BING = (
     "bing_list_sites",
     "bing_rank_traffic_stats",
@@ -117,6 +117,8 @@ class SmokeFailure(Exception):
 
 class SafeParser(argparse.ArgumentParser):
     def error(self, message):
+        if "--pilot/--site" in message or "--pilot" in message and "required" in message:
+            raise SmokeFailure("pilot_site_required_use_--site")
         raise SmokeFailure("invalid_options")
 
 
@@ -136,15 +138,22 @@ def packaged_catalog():
 
 
 def validate_target(target, pilot):
-    if target != TARGET or pilot != PILOT:
+    from google_seo_mcp.bing.models import validate_public_url
+
+    try:
+        parts = urlsplit(validate_public_url(pilot))
+        valid = parts.scheme == "https" and parts.path == "/" and not parts.query and not parts.fragment
+    except (ValueError, TypeError, UnicodeError):
+        valid = False
+    if target != TARGET or not valid:
         raise SmokeFailure("unapproved_target_or_pilot")
 
 
-def safe_selector(value):
+def safe_selector(value, pilot=PILOT):
     from google_seo_mcp.bing.models import validate_site_selector
 
     try:
-        return validate_site_selector(PILOT, value) == value
+        return validate_site_selector(pilot, value) == value
     except (ValueError, TypeError, UnicodeError):
         return False
 
@@ -221,6 +230,8 @@ def qualification(options):
         if doc["evidence_class"] != ("SYNTHETIC" if options.synthetic else "OPERATOR_READBACK"):
             raise ValueError
         validate_target(doc["target"], doc["pilot"])
+        if doc["pilot"] != options.pilot:
+            raise ValueError
         match(doc["image_digest"], r"sha256:[0-9a-f]{64}")
         match(doc["revision"], r"[0-9a-f]{40}")
         match(doc["image_qualification_record"], r"record_[0-9a-f]{16}")
@@ -253,7 +264,7 @@ def qualification(options):
         raise SmokeFailure("invalid_qualification_receipt") from None
 
 
-def sanitize(value, token, _depth=0):
+def sanitize(value, token, _depth=0, *, pilot=PILOT):
     """Drop sensitive fields; redact whole reflected strings, never raw errors.
 
     The same bounded check guards selectors and the artifact/stdout boundary.
@@ -265,14 +276,14 @@ def sanitize(value, token, _depth=0):
         return "[REDACTED]"
     if isinstance(value, dict):
         return {
-            k: sanitize(v, token, _depth + 1)
+            k: sanitize(v, token, _depth + 1, pilot=pilot)
             for k, v in value.items()
             if isinstance(k, str)
             and not re.search(r"auth|cookie|key|token|secret|password|verification|header", k, re.I)
-            and sanitize(k, token) == k
+            and sanitize(k, token, pilot=pilot) == k
         }
     if isinstance(value, list):
-        return [sanitize(v, token, _depth + 1) for v in value]
+        return [sanitize(v, token, _depth + 1, pilot=pilot) for v in value]
     if isinstance(value, str):
         if len(value) > 65536:
             return "[REDACTED]"
@@ -299,7 +310,7 @@ def sanitize(value, token, _depth=0):
         else:
             # Do not persist strings still transforming at the decoding cap.
             return "[REDACTED]"
-        if re.search(r"[a-z][a-z0-9+.-]*://|^//", decoded, re.I) and not safe_selector(decoded):
+        if re.search(r"[a-z][a-z0-9+.-]*://|^//", decoded, re.I) and not safe_selector(decoded, pilot):
             return "[REDACTED_URL]"
         return value
     return value if value is None or isinstance(value, (bool, int, float)) else "[REDACTED]"
@@ -328,7 +339,7 @@ async def business(session, receipt, options, *, token):
     async def call(name, args):
         # Do not forward a reflected credential (or a redaction placeholder) as
         # a selector. This also covers explicitly supplied operator selectors.
-        if sanitize(args, token) != args:
+        if sanitize(args, token, pilot=options.pilot) != args:
             raise SmokeFailure("unsafe_tool_selector")
         validate_request(name, args)
         if name not in BING or name in attempted or len(attempted) >= 11:
@@ -365,13 +376,13 @@ async def business(session, receipt, options, *, token):
 
     discovery = await call(BING[0], {})
     if discovery["status"] not in ("ok", "partial") or not any(
-        row.get("url") == PILOT and row.get("is_verified") is True for row in discovery["records"]
+        row.get("url") == options.pilot and row.get("is_verified") is True for row in discovery["records"]
     ):
         raise SmokeFailure("explicit_pilot_not_verified")
     window = {"start_date": options.start_date, "end_date": options.end_date, "limit": 100}
     results = {}
     for name in BING[1:7]:
-        args = {"site_url": PILOT, "limit": 100}
+        args = {"site_url": options.pilot, "limit": 100}
         if name in BING[1:5]:
             args.update(window)
         results[name] = await call(name, args)
@@ -388,7 +399,7 @@ async def business(session, receipt, options, *, token):
                 for r in results["bing_query_stats"]["records"]
                 if isinstance(r.get("query"), str)
                 and 1 <= len(r["query"]) <= 512
-                and sanitize(r["query"], token) == r["query"]
+                and sanitize(r["query"], token, pilot=options.pilot) == r["query"]
             ),
             None,
         )
@@ -397,7 +408,7 @@ async def business(session, receipt, options, *, token):
             (
                 r.get("url")
                 for r in results["bing_list_sitemaps"]["records"]
-                if safe_selector(r.get("url")) and sanitize(r["url"], token) == r["url"]
+                if safe_selector(r.get("url"), options.pilot) and sanitize(r["url"], token, pilot=options.pilot) == r["url"]
             ),
             None,
         )
@@ -417,7 +428,7 @@ async def business(session, receipt, options, *, token):
                 }
             )
             continue
-        args = {"site_url": PILOT, field: selector}
+        args = {"site_url": options.pilot, field: selector}
         if name != BING[9]:
             args["limit"] = 100
         if name in BING[7:9]:
@@ -456,7 +467,7 @@ async def business(session, receipt, options, *, token):
 def validate_options(options):
     validate_target(options.url, options.pilot)  # BEFORE any credential lookup.
     for value in (options.page_url, options.sitemap_url):
-        if value is not None and not safe_selector(value):
+        if value is not None and not safe_selector(value, options.pilot):
             raise SmokeFailure("invalid_selector")
     if options.query is not None and (
         not 1 <= len(options.query) <= 512 or not options.query.isprintable()
@@ -480,7 +491,7 @@ def validate_options(options):
     # Validate actual shared tool contracts before any bearer or HTTP client.
     validate_request(BING[0], {})
     window = {"start_date": options.start_date, "end_date": options.end_date}
-    validate_request(BING[1], {"site_url": PILOT, **window})
+    validate_request(BING[1], {"site_url": options.pilot, **window})
     for name, value, field in (
         (BING[7], options.page_url, "page_url"),
         (BING[8], options.query, "query"),
@@ -488,7 +499,7 @@ def validate_options(options):
         (BING[10], options.sitemap_url, "sitemap_url"),
     ):
         if value is not None:
-            args = {"site_url": PILOT, field: value}
+            args = {"site_url": options.pilot, field: value}
             if name in BING[7:9]:
                 args.update(window)
             validate_request(name, args)
@@ -629,7 +640,7 @@ async def run(options, *, transport=None):
     if options.live and receipt["status"] == "FAIL" and receipt["bing_sdk_calls"]:
         receipt["status"] = "LIVE_READ_SMOKE_PARTIAL_DEFERRED"
     receipt["finished_at"] = datetime.now(UTC).isoformat()
-    return sanitize(receipt, token)
+    return sanitize(receipt, token, pilot=options.pilot)
 
 
 def synthetic_transport():
@@ -690,7 +701,8 @@ def synthetic_transport():
 def parser():
     p = SafeParser(description=__doc__)
     p.add_argument("--url", default=TARGET)
-    p.add_argument("--pilot", required=True)
+    p.add_argument("--pilot", "--site", dest="pilot", required=True,
+                   help="Required operator-approved verified pilot site; no default")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--synthetic", action="store_true")
     mode.add_argument("--live", action="store_true")
@@ -714,6 +726,9 @@ def main(argv=None):
         if receipt["status"] == "FAIL" or "error" in receipt:
             return 1
         return 2 if receipt["status"] == "LIVE_READ_SMOKE_PARTIAL_DEFERRED" else 0
+    except SmokeFailure as exc:
+        print(json.dumps({"status": "FAIL", "error": str(exc)}))
+        return 1
     except (Exception, KeyboardInterrupt):
         print('{"status":"FAIL","error":"operator_smoke_failed"}')
         return 1

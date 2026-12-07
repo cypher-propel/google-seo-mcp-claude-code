@@ -1,5 +1,37 @@
 # Integration status
 
+## P11 — PASS; public client fixtures removed, no runtime release
+
+Completed the bounded PRD-v5 public-source privacy correction, Direct /
+Production internal service, on chore/redact-client-fixtures from e3be7b5.
+Client domains and client-name prose now use reserved examples or generic
+property labels. The wider inventory also identified two captured fixture
+properties and historical name references; those are anonymized. Upstream tool
+mentions and agency/provider/service domains remain intact.
+
+The Bing smoke requires --site (or compatible --pilot), with no live default.
+The exact supplied site must match the receipt and verified discovery; selector,
+reflection, target and call-budget gates remain. No live smoke was performed.
+
+Final full suite: 5,170 passed / one deliberate installed-runtime skip, zero
+failures/errors, 607.114 seconds; that exact identity passes separately.
+All 5,171 unique suite identities have passing execution, retaining all 5,167
+P9 identities after identifier-only parameter renaming. Focused suite: 631 passed.
+The initial order-dependent fixture failure and correction are in DECISIONS.md.
+
+All 174 tracked text files pass the known-marker zero check, except the two
+unchanged upstream product mentions. All 92 runtime/build inputs, including
+src/, Dockerfile, production lock, Compose, packaging metadata, README and
+LICENSE, are byte-identical to the base. Existing strict runtime’s 86 package/
+data members still match. No build, deployment or consumer Skill/package update.
+
+Evidence is outside Git: the work package’s out/P11-report.md,
+P11-classification{,-final}.md, P11-public-audit.{py,json,log},
+P11-full.{log,xml}, P11-runtime.{log,xml} and P11-test-summary.json.
+The Coordinator owns PR creation/review/merge; no PR is opened here.
+Current-tree cleanup only: history is neither rewritten nor certified clean.
+
+
 ## P9 — ISSUES_FOUND; close-out changes verified
 
 Readiness PASS for the bounded package under approved PRD-v5, Direct / Production
@@ -104,7 +136,7 @@ The approved before/after comparison returns 2,099 identical ordered rows.
 The one-day paging case returns 5,000 unique keys and directly observed batches
 (offset/requested/returned) 0/5,000/5,000 then 5,000/5,000/0. The two-day case
 returns 7,977 unique keys, with batches 0/5,000/5,000 then 5,000/5,000/2,977.
-Both Majestic audit records report `google_requests=6`; that counter includes
+Both audit records for the large test property report `google_requests=6`; that counter includes
 Google routing/discovery sends and is not just the two analytics batches.
 
 This package changes documentation only. The runbook now names the approved
