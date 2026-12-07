@@ -1,15 +1,43 @@
 # Integration status
 
-## P12 — bounded audit and runbook correction; verification in progress
+## P12 — ISSUES_FOUND; branch/candidate delivered, decision required
 
-Direct / Production internal service, under PRD-v5 observability and privacy
-controls and the Coordinator's three-hour P12 dispatch. Add bounded transport
-attribution, pinned-SDK regression, Bing vault correction, then full source and
-installed-runtime qualification and a separate p12-cand. No production changes.
-DR-P12-01 requests disposition of the all-4xx matrix: the stateless app correctly
-returns 200 for GET/no-session and stale-session POST, and 405 for DELETE. Preserve
-protocol behavior; do not manufacture errors. Real stateful SDK fixture coverage
-is supplemental only. Independent implementation and staging continue.
+Bounded attribution and Bing custody correction complete under PRD-v5 observability
+and privacy controls, Direct / Production internal service. Branch
+feat/transport-audit-attribution from main 47f4422 is pushed. No PR opened/merged.
+Final full suite: 5,289 passed / one deliberate installed-runtime skip; that exact
+case passes separately. All 5,290 unique identities have passing execution,
+including all 5,171 baseline identities. Focused attribution: 119 passed.
+
+Candidate p12-cand is healthy on propel-mcp, loopback 127.0.0.1:13076, image ID
+sha256:b2e583719943024e9de296b17226eb7fa251c2946562bb102f4bd8be9899402e
+from branch commit e8021e8. Later commits change tests/project records only;
+all runtime/build inputs are identical. All 86 installed members and 75 locked
+application/dependency distributions match. Network-none preflight passes.
+Real SDK gsc_list_sites succeeds (four provider requests); no response data exported.
+
+DR-P12-01: all-4xx session acceptance is incompatible with stateless production.
+Actual GET/no-session 200, DELETE/unknown-session 405, stale-session POST after
+candidate restart 200, unsupported protocol 400, wrong Accept 406. Correct reasons
+are emitted; no protocol change or acceptance waiver. Supplemental real stateful
+SDK fixtures prove the missing/unknown-session classifiers, not production behavior.
+Coordinator/CEO resolves the criterion before acceptance; historical 400s remain
+unknown until a future approved release and real connector observation.
+
+Runbook fixes all nonexistent vault-project references and agent-fetch language;
+CEO installs the existing Bing key from service-credentials / prod / /google-seo-mcp /
+BING_WEBMASTER_API_KEY. No vault read or production credential/configuration change.
+Production/P4 candidates and other service identities/images/start times unchanged.
+One staging parser failure on inherited dependency FutureWarnings was recovered
+read-only; all requests had completed, no provider call/recreate was repeated.
+
+Report out/P12-report.md; PR description out/P12-pr-description.md, base main.
+No fresh vulnerability scan/release qualification or actual signed-in Claude run
+claimed. No consumer Skill/package/config change or gateway restart required.
+Coordinator owns review/release decision and P12 artifact/container/volume disposal
+through 2026-12-21. Started 18:56 UTC on 2026-12-07; verified staging/recovery by
+19:36 UTC, within three hours. This dispatch session carries coordination signals.
+Memory Bank thread thread_d5f3e776c28b44f3; final evidence linked in report.
 
 
 ## P11 — PASS; public client fixtures removed, no runtime release

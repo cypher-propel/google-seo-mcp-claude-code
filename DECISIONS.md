@@ -1,5 +1,26 @@
 # Decisions — integration
 
+### P12 final verification and staging recovery
+
+Final complete frozen-source run: 5,289 passed, one deliberate installed-runtime
+skip, no failures/errors, 940.618 seconds; exact runtime case passes separately.
+All 5,290 identities have passing execution, retaining all 5,171 baseline cases.
+The source suite's new helper import is package-qualified, not tests-PYTHONPATH
+specific. Earlier full diagnostic/census/import failures are retained, not accepted.
+The final image has identical runtime/build bytes to the final branch and matches
+all 86 installed application members plus 75 distributions (74 dependencies/app).
+
+Candidate requests and real MCP SDK tool success completed before the driver's
+JSON-only log parser encountered dependency FutureWarnings. Stop request replay:
+read-only recovery admits only the known warning categories, verifies all emitted
+audit records and unchanged siblings, and persists the recovered receipt. No
+provider call or recreate is repeated. The corrected driver parser was not rerun.
+This is an evidence-reader correction, not a product/logging-policy relaxation.
+Only p12-cand remains, healthy with separate state and process-only bearer hash;
+one-shot task containers were removed. No current vulnerability scan/disposition
+or actual Claude acceptance is claimed; later promotion retains those gates.
+
+
 ## P12 — bounded attribution, no protocol change
 
 DR-P12-01 (Coordinator decision requested): the requested all-4xx session matrix
