@@ -1,5 +1,16 @@
 # Integration status
 
+## P14-R1 — revision in progress (2026-12-08)
+
+PRD readiness: PASS; approved PRD-v1 / record_9daa678b37df43db remains in force.
+Direct / Production internal service; in-scope FR-2/FR-10 fixes. Budget 60 minutes
+from 02:55 UTC. Plan: save Compose v2 unset/empty/configured comparisons against
+GitHub main; correct release/rollback; run the full unchanged Python 3.12 suite
+with work-mount basetemp; prove runtime/build/candidate unchanged; push branch,
+update reports and one Memory Bank evidence record. No production/key/vault,
+timer, prior-candidate or off-limits change.
+
+
 ## P14 — PASS; two-account candidate ready for review
 
 AC-1–AC-5 pass under approved Bing PRD-v1; AC-6 remains after release.

@@ -1,5 +1,24 @@
 # Decisions — integration
 
+## P14-R1 — correct Compose forwarding and production release procedure
+
+Coordinator review confirms two FR-2/FR-10 defects. Ship the additional-file
+mapping in Git; do not ask the operator to edit production Compose. Empty/unset
+means no extra files. Compare rendered configuration with origin/main at
+1dea5c036f6f9462803a16adb3930e6253ffa1ec; local main is stale and is not the
+review base. Use synthetic values only; never open production deploy.env.
+
+Use the exact Coordinator-provided Compose v2 plugin command for release and
+rollback, with explicit project/file/service, --no-build --no-deps --pull never
+--force-recreate. This supersedes P14's v1-derived release recommendation below;
+retain that observation only as historical staging evidence and a short fallback.
+Keep the reviewed mapping on rollback; remove/empty only the setting and restore
+the previous image. Name protected deploy.env by role, not location.
+No image rebuild: src, Dockerfile and requirements-production.lock must remain
+identical to both 1980919 and candidate source e3045cf. Keep p14-cand untouched.
+
+
+
 ## P14 — staging recovery and handoff
 
 Single-account real-provider comparison completed and was persisted before the

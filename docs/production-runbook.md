@@ -644,9 +644,8 @@ Release (Coordinator only after CEO approval; do not run as part of staging):
    variable. Verify owner/mode metadata without printing contents.
 3. Add this path-only line to protected `deploy.env`:
    `GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES=/run/secrets/bing-webmaster-2.json`
-   Add the same variable to `services.google-seo-mcp.environment` in the deployed
-   Compose mapping:
-   `GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES: ${GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES:-}`
+   The reviewed `docker-compose.yml` already forwards this variable into the
+   container; do not hand-edit the deployed Compose mapping.
    Preserve the existing read-only directory mapping
    `/home/propel/google-seo-secrets-oauth:/run/secrets:ro` (long-form deployments
    retain `create_host_path: false`). The new file is already covered by that
@@ -654,25 +653,29 @@ Release (Coordinator only after CEO approval; do not run as part of staging):
    existing primary file. Keep `GOOGLE_SEO_REQUIRE_BING_CREDENTIALS=true`.
 4. Set `GOOGLE_SEO_IMAGE` in protected `deploy.env` to the approved immutable image
    ID. From the production Compose directory, replace only the named service:
-   `docker-compose --env-file deploy.env stop google-seo-mcp`
-   `docker-compose --env-file deploy.env rm -f google-seo-mcp`
-   `docker-compose --env-file deploy.env up -d --no-build --no-deps google-seo-mcp`
-   Keep the existing OAuth-state volume: never add `-v`, run `down`, or remove a
-   volume. P14 staging found that Compose 1.29.2 on Docker 29.1.3 failed in its
-   force-recreate path after stopping/renaming the candidate. Explicit named-service
-   stop/remove/create avoids that path and was verified on P14 only. Production
-   has not been recreated by this package. Stop if removal or creation fails;
-   inspect state before choosing rollback, never retry the whole stack.
+   `/home/propel/.docker/cli-plugins/docker-compose --env-file <deploy.env> -p google-seo-mcp -f docker-compose.yml up -d --no-build --no-deps --pull never --force-recreate google-seo-mcp`
+   Here `<deploy.env>` means the protected production deployment environment
+   file, not a literal filename; substitute its operator-held location. Use the
+   proven production Compose v2 plugin command above for release and rollback.
+   Keep the existing OAuth-state volume. Never run `down` or use `-v`.
+   Stop if recreation fails; inspect state before choosing rollback, never retry
+   the whole stack.
+
+   Compose v1 note (from P14 staging): if only Compose v1 is available, use stop,
+   rm, then up for the named service; never `down` and never `-v`.
 5. Read back image, read-only mount, health and `/readyz`; run AC-6: merged listing,
    one verified second-account read, Google smoke and signed-in connector continuity.
    No tool input or consumer Skill/package update is required; no gateway restart
    is expected. Refresh a connector's cached output schema if needed.
 
-Rollback: remove the additional-file setting from `deploy.env` and its Compose
-mapping (or restore the saved files), select the previously recorded image ID,
-and run the same named-service stop/remove/create sequence. Read back primary-only readiness
-and Bing/Google smoke. Leave both key files and vault entries unchanged; never
-restore a revoked key or delete a key to roll back code.
+Rollback: remove or empty the additional-file setting in the protected production
+`deploy.env` (keep the reviewed Compose mapping), and select the previously
+recorded image ID. From the production Compose directory run:
+
+`/home/propel/.docker/cli-plugins/docker-compose --env-file <deploy.env> -p google-seo-mcp -f docker-compose.yml up -d --no-build --no-deps --pull never --force-recreate google-seo-mcp`
+
+Read back primary-only readiness and Bing/Google smoke. Leave both key files and
+vault entries unchanged; never restore a revoked key or delete a key to roll back code.
 
 ### Exact eleven read tools and interpretation limits
 
