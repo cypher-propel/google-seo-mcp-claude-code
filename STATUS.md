@@ -1,5 +1,29 @@
 # Integration status
 
+## P14-R1 — PASS; review fixes verified (2026-12-08)
+
+Both FR-2/FR-10 findings are fixed in 4d60c76: Compose forwards the optional
+path list; release and rollback use production's exact proven Compose v2 command.
+No production Compose hand edit. Saved v2 renders prove unset/empty -> no files,
+configured -> /run/secrets/bing-webmaster-2.json, and every other rendered value
+identical to GitHub main 1dea5c0. Synthetic inputs only; no deploy.env/key read.
+
+Full unchanged Python 3.12 suite: 5,364 passed, 2 skipped, zero failures;
+5,366 identities retained, 607.33 seconds. Work-folder basetemp, not /tmp.
+Evidence: out/P14-R1-final.{log,xml}, P14-R1-compose-summary.json,
+P14-R1-verification.json, P14-R1-state-{before,after}.json, P14-report.md.
+All runtime/build Git objects equal 1980919 and candidate source e3045cf;
+no image rebuild. p14-cand unchanged and healthy; all 16 container IDs/images/
+start times/restarts/health equal before/after. No production/key/vault/timer,
+prior-candidate/off-limits, merge, force-push or branch-deletion change.
+
+Coordinator owns review/merge, CEO release approval, release and AC-6.
+Memory Bank thread_3382b37af29b495e; final evidence/readback linked in external
+out/P14-report.md. This session carries signals. No consumer Skill/package update
+or gateway restart. Existing P14 artifact handoff/expiry remains 2026-12-28.
+Started 02:55 UTC; acceptance/readback 03:08 UTC, within the 60-minute budget.
+
+
 ## P14-R1 — revision in progress (2026-12-08)
 
 PRD readiness: PASS; approved PRD-v1 / record_9daa678b37df43db remains in force.

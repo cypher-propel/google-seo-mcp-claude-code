@@ -1,5 +1,14 @@
 # Decisions — integration
 
+## P14-R1 — acceptance confirms no runtime rebuild
+
+Saved v2 rendering and load_runtime_config checks pass; full suite passes 5,364
+cases with two existing skips and no failures. Tests are unchanged. Runtime/build
+Git objects equal both original P14 head and candidate source. Keep p14-cand as-is;
+all 16 containers have unchanged ID/image/start/restart/health metadata. Release
+is not performed or re-proven here; production's command authority is the
+Coordinator's dispatch. Existing post-approval release/AC-6 gates remain.
+
 ## P14-R1 — correct Compose forwarding and production release procedure
 
 Coordinator review confirms two FR-2/FR-10 defects. Ship the additional-file
