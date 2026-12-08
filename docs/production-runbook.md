@@ -652,9 +652,17 @@ Release (Coordinator only after CEO approval; do not run as part of staging):
    retain `create_host_path: false`). The new file is already covered by that
    directory bind; do not add an overlapping individual-file mount or rewrite the
    existing primary file. Keep `GOOGLE_SEO_REQUIRE_BING_CREDENTIALS=true`.
-4. Select the approved candidate image, then from the production Compose directory
-   run `docker-compose --env-file deploy.env up -d --no-deps --force-recreate google-seo-mcp`.
-   This recreates only `google-seo-mcp`, never the whole stack.
+4. Set `GOOGLE_SEO_IMAGE` in protected `deploy.env` to the approved immutable image
+   ID. From the production Compose directory, replace only the named service:
+   `docker-compose --env-file deploy.env stop google-seo-mcp`
+   `docker-compose --env-file deploy.env rm -f google-seo-mcp`
+   `docker-compose --env-file deploy.env up -d --no-build --no-deps google-seo-mcp`
+   Keep the existing OAuth-state volume: never add `-v`, run `down`, or remove a
+   volume. P14 staging found that Compose 1.29.2 on Docker 29.1.3 failed in its
+   force-recreate path after stopping/renaming the candidate. Explicit named-service
+   stop/remove/create avoids that path and was verified on P14 only. Production
+   has not been recreated by this package. Stop if removal or creation fails;
+   inspect state before choosing rollback, never retry the whole stack.
 5. Read back image, read-only mount, health and `/readyz`; run AC-6: merged listing,
    one verified second-account read, Google smoke and signed-in connector continuity.
    No tool input or consumer Skill/package update is required; no gateway restart
@@ -662,7 +670,7 @@ Release (Coordinator only after CEO approval; do not run as part of staging):
 
 Rollback: remove the additional-file setting from `deploy.env` and its Compose
 mapping (or restore the saved files), select the previously recorded image ID,
-and run the same service-only recreate command. Read back primary-only readiness
+and run the same named-service stop/remove/create sequence. Read back primary-only readiness
 and Bing/Google smoke. Leave both key files and vault entries unchanged; never
 restore a revoked key or delete a key to roll back code.
 

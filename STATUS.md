@@ -1,5 +1,37 @@
 # Integration status
 
+## P14 — PASS; two-account candidate ready for review
+
+AC-1–AC-5 pass under approved Bing PRD-v1; AC-6 remains after release.
+Full frozen Python 3.12 suite: 5,364 passed, two deliberate skips, zero failures.
+All 5,290 baseline identities retained; 76 new. Exact installed-runtime case
+passes separately; root-only ownership behavior passes in a fake-only container.
+Existing eight Bing test files remain unchanged. Focused: 307 passed, one skip.
+
+Candidate p14-cand healthy on propel-mcp loopback 127.0.0.1:13077; image
+sha256:3a9c0222962db9ddbeb5d6337f5e0a786d6f1af3629a1741f69b6b044fa1fa49,
+built from e3045cf. All 86 app members and 75 distributions match source/lock.
+Live single-account listing (32 sites) and one sitemap read (one row) equal
+production apart from timestamps and added account_1. Invalid fake account_2:
+healthy listing/read succeed; warning account_2_provider_error; unknown-site error
+provider_error, never site_denied. Final local readiness available; no probe API calls.
+
+Compose-v1 force-recreate failed after stopping/renaming only P14. Removed only
+that verified task-owned stopped container and clean-created it; production calls
+not repeated. Runbook uses named-service stop/remove/create with retained volumes.
+Final census: production and 14 other pre-existing container IDs/images/start times
+unchanged. No production env/secret-file change, vault access, merge or PR opened.
+No real second key installed; no live two-real-account or signed-in continuity claim.
+
+Branch feat/bing-two-accounts pushed; final doc-only head and evidence in
+out/P14-report.md and out/P14-pr-description.md (base main). Memory Bank thread
+thread_3382b37af29b495e, Two Bing Webmaster accounts. Coordinator owns review,
+CEO release approval and AC-6. No consumer Skill/package update or gateway restart.
+P14 worktree/validation/remote build/candidate/volume handed off, expiry 2026-12-28.
+Started 2026-12-08 01:42 UTC; live acceptance/readback by 02:41 UTC, within four hours.
+This session carries coordination signals. Earlier intake block is historical and
+resolved by record_9daa678b37df43db; its original report is preserved separately.
+
 ## P14 — implementation and acceptance in progress
 
 PRD readiness: PASS. PRD-v1 SHA-256 matches APPROVAL.md; CEO approval

@@ -1,5 +1,38 @@
 # Decisions — integration
 
+## P14 — staging recovery and handoff
+
+Single-account real-provider comparison completed and was persisted before the
+Compose-v1 force-recreate failed. Readback found only P14 stopped/renamed. Verify
+its owner/source/expiry/image/stopped state, remove only that artifact, and use
+clean-create with the same image, configuration and retained state volume. Do not
+repeat production calls or touch an earlier candidate. The second-account proof
+uses actual installed tool functions in the candidate; hosted SDK was exercised
+by the single-account proof. All required provider outcomes pass.
+
+Use service-only stop/remove/create in the release runbook to avoid the observed
+Compose recreate path. No production recreation was tested or authorized here.
+No new dependency/base-image change or current vulnerability-feed clearance is
+claimed. Existing release qualification and CEO approval remain with Coordinator.
+Hand off P14 artifacts, candidate and volume through ORIGIN expiry 2026-12-28;
+one-shot and failed-recreate containers are removed, earlier work remains untouched.
+
+## P14 — validation environment and error-code compatibility
+
+Default `/tmp` is mounted noexec. Real executable-fixture audit tests fail there
+before their intended assertions. Options: use existing executable work-mount
+pytest basetemp (chosen, matches P12); change host mount controls (unnecessary and
+outside scope); weaken/mock executable assertions (rejected). All 50 affected
+audit-path tests pass on the work mount. Earlier default-temp runs are diagnostic
+only, not final acceptance; no project source fix is needed for this environment.
+
+Bing already maps HTTP 400/JSON provider faults, including some rejected keys, to
+opaque provider_error. Preserve this single-account contract and permit bounded
+account_N_provider_error warnings/partial discovery; never infer undocumented
+ErrorCode meanings. Fake tests cover HTTP 400 and HTTP 200 fault bodies as well as
+403, 429 and transport timeout. A healthy empty inventory remains empty plus a
+failed-account warning, not a false overall account failure.
+
 ## P14 — approved scope and bounded design
 
 Approval hash verified against immutable PRD-v1. Cap is three additional files,
