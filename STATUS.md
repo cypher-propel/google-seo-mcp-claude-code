@@ -1,5 +1,20 @@
 # Integration status
 
+## P14 — implementation and acceptance in progress
+
+PRD readiness: PASS. PRD-v1 SHA-256 matches APPROVAL.md; CEO approval
+record_9daa678b37df43db supersedes intake block record_e5cd988996624e14.
+Direct / Production internal service. Approved separate Bing scope FR-1–FR-10;
+AC-1–AC-5 here, AC-6 after approved release. Four-hour budget from 01:42 UTC.
+
+Increments: (1) whole-set local custody/config/routing, existing Bing regression
+and new fake transport cases (AC-1/2); (2) operator helper/runbook (AC-3);
+(3) frozen full suite, pushed branch and reproducible candidate; isolated live
+single-account parity and fake-second-account partial failure (AC-4/5);
+(4) report, PR description and Memory Bank evidence/readback.
+No production change. Four total accounts, not four additional files (PRD wins).
+This dispatch session carries started/progress signals; no Agents target supplied.
+
 ## P12 — ISSUES_FOUND; branch/candidate delivered, decision required
 
 Bounded attribution and Bing custody correction complete under PRD-v5 observability

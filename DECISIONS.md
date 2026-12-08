@@ -1,5 +1,15 @@
 # Decisions — integration
 
+## P14 — approved scope and bounded design
+
+Approval hash verified against immutable PRD-v1. Cap is three additional files,
+four accounts total. Preserve primary path/version/file and single-file tests.
+Whole-set local custody fails closed; only upstream rejected/rate-limited/timed-out
+accounts permit partial discovery. Verified ties use lowest position. Existing
+request deadline/rate/slot gates remain. No new dependency or protocol inputs.
+AC-6 remains Coordinator-owned after CEO-approved release and second-key install.
+No credentials/vault access, production mutation, earlier candidate or timer change.
+
 ### P12 final verification and staging recovery
 
 Final complete frozen-source run: 5,289 passed, one deliberate installed-runtime

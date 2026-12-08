@@ -508,16 +508,17 @@ cannot authorize a different sequence.
 
 ### Exact path-only configuration and readiness
 
-Only these two Bing runtime fields/environment names are supported:
+These path-only Bing runtime fields/environment names are supported:
 
 | Runtime field | Environment name | Default |
 | --- | --- | --- |
 | `bing_credentials_file` | `GOOGLE_SEO_BING_CREDENTIALS_FILE` | `/run/secrets/bing-webmaster.json` |
+| `bing_additional_credentials_files` | `GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES` | empty (primary only) |
 | `require_bing_credentials` | `GOOGLE_SEO_REQUIRE_BING_CREDENTIALS` | `false` |
 
 Compose fixes the credential container path, like its Google/registry paths; the env
-example documents them for direct processes, not Compose path overrides. Only
-its Bing-required boolean is forwarded. There is no policy field, API-key env
+example documents them for direct processes, not Compose path overrides. Its Bing-required boolean is forwarded. For multiple accounts, add the additional-file
+setting to the Compose environment mapping as shown below. There is no policy field, API-key env
 fallback, HOME lookup, OAuth/browser/Google credential fallback, caller key/path,
 account selector or configurable upstream endpoint. The source default is **false**;
 any change requires separate operator authorization. A credential-pending fixture
@@ -538,7 +539,7 @@ Local `/readyz` adds only `bing_credentials_state`:
 
 - `pending`: key document absent.
 - `invalid`: malformed/unreadable/unprotected key or observed custody change.
-- `available`: the bounded key document passes local schema/custody, **not** current
+- `available`: every configured key document passes local schema/custody, **not** current
   Bing grants, verification, token validity, API access or business usefulness.
 
 With optional Bing, all existing Google readiness/status decisions are unchanged:
@@ -567,15 +568,15 @@ paste a literal key or a placeholder credential document into this runbook.
 The key document rejects unknown fields, duplicate JSON keys and invalid schemas.
 The retired policy document is not read or an authorizer; leftover-file retirement
 needs a separate approved operator change. No hardcoded site allowlist filters
-discovery. All consumers share the existing agency Bing identity, not tenant
+discovery. All consumers share all configured agency Bing accounts, not tenant
 isolation. Listing includes valid strict `is_verified=false` entries and omits
 verification codes; provider completeness remains unknown. Business reads require
 exact membership with strict `IsVerified=true` in fresh validated `GetUserSites`
 discovery. Missing/unverified sites deny the business call; malformed/conflicting/
 dropped discovery rows cannot authorize. Typed discovery faults remain faults, not
 empty inventory or site denial. Provider grants remain authoritative; discovery
-and business are not an atomic authorization snapshot. Multiple required agency
-identities STOP for a contract amendment, never key substitution or extra enrollment.
+and business are not an atomic authorization snapshot. Up to four agency accounts are supported under the two-account PRD. Never
+substitute a key through tool inputs or bypass local custody.
 
 For the **key** file verify metadata without emitting contents: regular file,
 owner root or the service UID **10001**, service-readable (for example root:10001
@@ -595,6 +596,75 @@ file is restored. Rotation/revocation requires separate operator approval and
 coordination with existing integrations; this increment authorizes no generation,
 deletion or regeneration. Never restore a revoked key on code rollback and never
 alter/re-enroll a consumer to make a smoke test pass.
+
+### Two accounts: install, release and rollback
+
+The primary file and its version-1 format stay unchanged. The optional setting
+`GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES` is an ordered comma-separated list
+of absolute container paths: at most three additional files (four accounts total).
+Empty entries, relative paths and duplicate paths are refused. Each file has the
+same 16 KiB, ownership/mode, no-follow and pinned-fingerprint checks as the primary.
+A bad or changed local file fails closed for the whole set; recreating the service
+is required after any file change. Readiness uses worst state: invalid, then pending,
+then available. It makes no provider request and is available only if all files are.
+
+Labels are positional: primary `account_1`, first additional `account_2`, through
+`account_4`. Each merged `bing_list_sites` row adds `account`; labels never use a
+login, email or filename. Each request freshly discovers every account. An exact
+site URL routes to the lowest-numbered account where it is verified; an unverified
+copy cannot override a verified copy. Inputs are unchanged and never choose a key.
+Each upstream request carries one key; response checks cover all configured keys.
+
+If discovery rejects a key, rate-limits or times out, healthy-account sites remain
+readable. Listing returns healthy rows with bounded warnings such as
+`account_2_access_denied`, `account_2_provider_error`, `account_2_rate_limited` or
+`account_2_timeout`. Bing HTTP 400/JSON faults retain the existing opaque
+`provider_error` code; no undocumented provider-code meaning is inferred. A site not
+verified in any healthy inventory returns the first failed account's error in
+account order, not `site_denied`. If all discovery succeeds, unknown/unverified
+sites still return `site_denied`. Existing process-wide rate/worker and 60-second
+request budgets remain; a stalled in-flight worker retains its slot until exit.
+
+The CEO creates the second account's key and stores it as
+`BING_WEBMASTER_API_KEY_2` in Infisical `service-credentials` / `prod` /
+`/google-seo-mcp`. Only the CEO installs it. Agents never retrieve the vault value.
+The helper accepts a hidden terminal prompt, strips surrounding whitespace and
+line breaks, and refuses only an empty normalized key. It never prints the key,
+never reads the primary key bytes, preserves its owner/mode and publishes a new
+version-1 file atomically. Existing destination files are refused, not overwritten.
+Runtime schema/size checks still apply to the resulting document.
+
+Release (Coordinator only after CEO approval; do not run as part of staging):
+
+1. Confirm Vector is idle and record the current production image ID and configuration.
+   Back up the existing `deploy.env` and Compose file outside Git with restricted mode.
+2. Have the CEO run from the approved release checkout on `propel-mcp`:
+   `sudo python3 scripts/install_bing_additional_key.py --primary /home/propel/google-seo-secrets-oauth/bing-webmaster.json --output /home/propel/google-seo-secrets-oauth/bing-webmaster-2.json`
+   Enter the second key only at the hidden prompt; never use argv or an environment
+   variable. Verify owner/mode metadata without printing contents.
+3. Add this path-only line to protected `deploy.env`:
+   `GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES=/run/secrets/bing-webmaster-2.json`
+   Add the same variable to `services.google-seo-mcp.environment` in the deployed
+   Compose mapping:
+   `GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES: ${GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES:-}`
+   Preserve the existing read-only directory mapping
+   `/home/propel/google-seo-secrets-oauth:/run/secrets:ro` (long-form deployments
+   retain `create_host_path: false`). The new file is already covered by that
+   directory bind; do not add an overlapping individual-file mount or rewrite the
+   existing primary file. Keep `GOOGLE_SEO_REQUIRE_BING_CREDENTIALS=true`.
+4. Select the approved candidate image, then from the production Compose directory
+   run `docker-compose --env-file deploy.env up -d --no-deps --force-recreate google-seo-mcp`.
+   This recreates only `google-seo-mcp`, never the whole stack.
+5. Read back image, read-only mount, health and `/readyz`; run AC-6: merged listing,
+   one verified second-account read, Google smoke and signed-in connector continuity.
+   No tool input or consumer Skill/package update is required; no gateway restart
+   is expected. Refresh a connector's cached output schema if needed.
+
+Rollback: remove the additional-file setting from `deploy.env` and its Compose
+mapping (or restore the saved files), select the previously recorded image ID,
+and run the same service-only recreate command. Read back primary-only readiness
+and Bing/Google smoke. Leave both key files and vault entries unchanged; never
+restore a revoked key or delete a key to roll back code.
 
 ### Exact eleven read tools and interpretation limits
 
