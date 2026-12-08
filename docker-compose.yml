@@ -51,6 +51,8 @@ services:
       # Paths only; reuse /run/secrets. Absent Bing files are intentional until
       # the runbook HOLD/resume gate; never inject a literal API key here.
       GOOGLE_SEO_BING_CREDENTIALS_FILE: /run/secrets/bing-webmaster.json
+      # Paths only, under /run/secrets, never a key.
+      GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES: "${GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES:-}"
 
       GOOGLE_SEO_REQUIRE_BING_CREDENTIALS: "${GOOGLE_SEO_REQUIRE_BING_CREDENTIALS:-false}"
       GSC_ALLOW_DESTRUCTIVE: "false"

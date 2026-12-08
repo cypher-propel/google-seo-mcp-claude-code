@@ -1,5 +1,87 @@
 # Integration status
 
+## P14-R1 — PASS; review fixes verified (2026-12-08)
+
+Both FR-2/FR-10 findings are fixed in 4d60c76: Compose forwards the optional
+path list; release and rollback use production's exact proven Compose v2 command.
+No production Compose hand edit. Saved v2 renders prove unset/empty -> no files,
+configured -> /run/secrets/bing-webmaster-2.json, and every other rendered value
+identical to GitHub main 1dea5c0. Synthetic inputs only; no deploy.env/key read.
+
+Full unchanged Python 3.12 suite: 5,364 passed, 2 skipped, zero failures;
+5,366 identities retained, 607.33 seconds. Work-folder basetemp, not /tmp.
+Evidence: out/P14-R1-final.{log,xml}, P14-R1-compose-summary.json,
+P14-R1-verification.json, P14-R1-state-{before,after}.json, P14-report.md.
+All runtime/build Git objects equal 1980919 and candidate source e3045cf;
+no image rebuild. p14-cand unchanged and healthy; all 16 container IDs/images/
+start times/restarts/health equal before/after. No production/key/vault/timer,
+prior-candidate/off-limits, merge, force-push or branch-deletion change.
+
+Coordinator owns review/merge, CEO release approval, release and AC-6.
+Memory Bank thread_3382b37af29b495e; final evidence/readback linked in external
+out/P14-report.md. This session carries signals. No consumer Skill/package update
+or gateway restart. Existing P14 artifact handoff/expiry remains 2026-12-28.
+Started 02:55 UTC; acceptance/readback 03:08 UTC, within the 60-minute budget.
+
+
+## P14-R1 — revision in progress (2026-12-08)
+
+PRD readiness: PASS; approved PRD-v1 / record_9daa678b37df43db remains in force.
+Direct / Production internal service; in-scope FR-2/FR-10 fixes. Budget 60 minutes
+from 02:55 UTC. Plan: save Compose v2 unset/empty/configured comparisons against
+GitHub main; correct release/rollback; run the full unchanged Python 3.12 suite
+with work-mount basetemp; prove runtime/build/candidate unchanged; push branch,
+update reports and one Memory Bank evidence record. No production/key/vault,
+timer, prior-candidate or off-limits change.
+
+
+## P14 — PASS; two-account candidate ready for review
+
+AC-1–AC-5 pass under approved Bing PRD-v1; AC-6 remains after release.
+Full frozen Python 3.12 suite: 5,364 passed, two deliberate skips, zero failures.
+All 5,290 baseline identities retained; 76 new. Exact installed-runtime case
+passes separately; root-only ownership behavior passes in a fake-only container.
+Existing eight Bing test files remain unchanged. Focused: 307 passed, one skip.
+
+Candidate p14-cand healthy on propel-mcp loopback 127.0.0.1:13077; image
+sha256:3a9c0222962db9ddbeb5d6337f5e0a786d6f1af3629a1741f69b6b044fa1fa49,
+built from e3045cf. All 86 app members and 75 distributions match source/lock.
+Live single-account listing (32 sites) and one sitemap read (one row) equal
+production apart from timestamps and added account_1. Invalid fake account_2:
+healthy listing/read succeed; warning account_2_provider_error; unknown-site error
+provider_error, never site_denied. Final local readiness available; no probe API calls.
+
+Compose-v1 force-recreate failed after stopping/renaming only P14. Removed only
+that verified task-owned stopped container and clean-created it; production calls
+not repeated. Runbook uses named-service stop/remove/create with retained volumes.
+Final census: production and 14 other pre-existing container IDs/images/start times
+unchanged. No production env/secret-file change, vault access, merge or PR opened.
+No real second key installed; no live two-real-account or signed-in continuity claim.
+
+Branch feat/bing-two-accounts pushed; final doc-only head and evidence in
+out/P14-report.md and out/P14-pr-description.md (base main). Memory Bank thread
+thread_3382b37af29b495e, Two Bing Webmaster accounts. Coordinator owns review,
+CEO release approval and AC-6. No consumer Skill/package update or gateway restart.
+P14 worktree/validation/remote build/candidate/volume handed off, expiry 2026-12-28.
+Started 2026-12-08 01:42 UTC; live acceptance/readback by 02:41 UTC, within four hours.
+This session carries coordination signals. Earlier intake block is historical and
+resolved by record_9daa678b37df43db; its original report is preserved separately.
+
+## P14 — implementation and acceptance in progress
+
+PRD readiness: PASS. PRD-v1 SHA-256 matches APPROVAL.md; CEO approval
+record_9daa678b37df43db supersedes intake block record_e5cd988996624e14.
+Direct / Production internal service. Approved separate Bing scope FR-1–FR-10;
+AC-1–AC-5 here, AC-6 after approved release. Four-hour budget from 01:42 UTC.
+
+Increments: (1) whole-set local custody/config/routing, existing Bing regression
+and new fake transport cases (AC-1/2); (2) operator helper/runbook (AC-3);
+(3) frozen full suite, pushed branch and reproducible candidate; isolated live
+single-account parity and fake-second-account partial failure (AC-4/5);
+(4) report, PR description and Memory Bank evidence/readback.
+No production change. Four total accounts, not four additional files (PRD wins).
+This dispatch session carries started/progress signals; no Agents target supplied.
+
 ## P12 — ISSUES_FOUND; branch/candidate delivered, decision required
 
 Bounded attribution and Bing custody correction complete under PRD-v5 observability

@@ -27,9 +27,12 @@ import httpx
 from pydantic import ValidationError
 
 from .auth import BingAuthError, BingCredentialLoader, IBingCredentialLoader
+from .auth import BingCredentialLoader as _ConfiguredCredentialLoader
+from .auth import _AccountCredentialLoader
 from .discovery import BingDiscoveryError, BingSiteDiscovery, response_data
 from .models import (
     BingOperation,
+    BingDiscoverySnapshot,
     BingProviderFault,
     BingRawResponse,
     BingReadResult,
@@ -128,6 +131,12 @@ def _invalid_request():
 _Stop = BingDiscoveryError
 
 
+class _AccountFailure(_Stop):
+    def __init__(self, failures):
+        super().__init__(failures[0][1])
+        self.warnings = [f"{label}_{code}" for label, code in failures]
+
+
 class _Budget:
     def __init__(self, clock):
         self.clock = clock
@@ -144,6 +153,32 @@ class _Budget:
         if self.cancelled.is_set():
             return 0.0
         return max(0.0, min(self.end - self.clock(), self.real_end - time.monotonic()))
+
+
+class _AccountCancellation:
+    def __init__(self, parent):
+        self.parent, self.local = parent, threading.Event()
+
+    def is_set(self):
+        return self.local.is_set() or self.parent.is_set()
+
+    def set(self):
+        self.local.set()
+
+
+class _AccountBudget(_Budget):
+    """Local account failure cannot revoke siblings; caller cancellation still can."""
+
+    def __init__(self, parent):
+        self.parent = parent
+        self.clock, self.end, self.real_end = parent.clock, parent.end, parent.real_end
+        self.cancelled = _AccountCancellation(parent.cancelled)
+        # Caller cancellation and every descendant's final admission use the
+        # same mutex. Account-local expiry only sets its own event.
+        self.lock = parent.lock
+
+    def remaining(self):
+        return min(super().remaining(), self.parent.remaining())
 
 
 class _Attempt:
@@ -493,7 +528,7 @@ def _worker(action, budget, timeout, *, release=None, gate=None, name="bing-boun
             gate.cancel()
 
 
-def _failure(request, code, *, source_rows=0, dropped_rows=0):
+def _failure(request, code, *, source_rows=0, dropped_rows=0, warnings=()):
     base = normalize_bing_rows(request.operation, [], request)
     status = {"provider_not_configured": "unavailable", "credentials_invalid": "unavailable",
               "site_denied": "denied", "access_denied": "denied",
@@ -501,6 +536,7 @@ def _failure(request, code, *, source_rows=0, dropped_rows=0):
     data = base.model_dump()
     data.update(status=status, error=BingProviderFault(code=code),
                 source_rows=source_rows, dropped_rows=dropped_rows)
+    data["warnings"].extend(warnings)
     if dropped_rows:
         data["warnings"].append("invalid_rows_dropped")
     return _failure_provenance(BingReadResult.model_validate(data))
@@ -551,23 +587,28 @@ class BingReadClient:
             if self._loader is None:
                 self._loader = BingCredentialLoader()
             key = self._authorize(request)
-            discovery = BingSiteDiscovery(self._attempt)
-            snapshot = discovery.discover(budget)
+            active, account_warnings = self, []
+            if isinstance(self._loader, _ConfiguredCredentialLoader) and self._loader.account_count > 1:
+                snapshot, source_rows, active, account_warnings = self._discover_accounts(request, budget)
+            else:
+                discovery = BingSiteDiscovery(self._attempt)
+                snapshot = discovery.discover(budget)
+                source_rows = discovery._source_rows
             if not snapshot.complete:
-                return _failure(request, "invalid_response", source_rows=discovery._source_rows,
+                return _failure(request, "invalid_response", source_rows=source_rows,
                                 dropped_rows=snapshot.invalid_rows)
             if request.operation == BingOperation.GET_USER_SITES:
                 result = BingReadResult(
                     status="ok" if snapshot.listed_sites else "empty",
                     operation=request.operation, extracted_at=datetime.now(UTC),
-                    records=list(snapshot.listed_sites), source_rows=discovery._source_rows,
+                    records=list(snapshot.listed_sites), source_rows=source_rows,
                     returned_rows=len(snapshot.listed_sites),
-                    warnings=["provider_completeness_unknown"])
+                    warnings=["provider_completeness_unknown"] + account_warnings)
             else:
                 self._loader.require_generation(snapshot.credential_generation)
                 if request.site_url not in snapshot.eligible_sites:
                     raise _Stop("site_denied")
-                raw = self._attempt(request, budget,
+                raw = active._attempt(request, budget,
                                     expected_generation=snapshot.credential_generation)
                 data = response_data(raw)
                 if request.operation == BingOperation.GET_URL_INFO:
@@ -584,7 +625,7 @@ class BingReadClient:
                         invalid += 1
                 result = normalize_bing_rows(request.operation, rows, request,
                                              invalid_wire_rows=invalid)
-            _reject_reflection(result.model_dump(mode="json"), key)
+            self._reject_all(result.model_dump(mode="json"), key)
             self._loader.require_generation(snapshot.credential_generation)
             if budget.remaining() <= 0:
                 raise _Stop("timeout")
@@ -593,6 +634,8 @@ class BingReadClient:
             code = ("provider_not_configured" if error.code == "credentials_missing"
                     else "credentials_invalid")
             return _failure(request, code)
+        except _AccountFailure as error:
+            return _failure(request, error.code, warnings=error.warnings)
         except _Stop as error:
             return _failure(request, error.code)
         except Exception:
@@ -600,8 +643,64 @@ class BingReadClient:
 
     def _authorize(self, request):
         key = self._loader.load().api_key.get_secret_value()
-        _reject_reflection(request.model_dump(mode="json"), key)
+        self._reject_all(request.model_dump(mode="json"), key)
         return key
+
+    def _reject_all(self, value, key):
+        # Duck-typed single loaders retain their original three-method contract.
+        # Only real multi-account loaders opt into whole-set custody/scanning.
+        if (isinstance(self._loader, _AccountCredentialLoader) or
+                isinstance(self._loader, _ConfiguredCredentialLoader) and self._loader.account_count > 1):
+            for document in self._loader.load_all():
+                _reject_reflection(value, document.api_key.get_secret_value())
+        else:
+            _reject_reflection(value, key)
+
+    def _discover_accounts(self, request, budget):
+        generation = self._loader.generation()
+        sites, routes, failures = {}, {}, []
+        source_rows = 0
+        successful_accounts = 0
+        for index in range(self._loader.account_count):
+            label = f"account_{index + 1}"
+            account = BingReadClient(self._loader.for_account(index),
+                                     transport=self._transport, clock=self._clock)
+            discovery = BingSiteDiscovery(account._attempt)
+            try:
+                snapshot = discovery.discover(_AccountBudget(budget))
+            except _Stop as error:
+                # Bing may reject a key as HTTP 400 or a JSON provider fault.
+                # Preserve the existing opaque provider_error code rather than
+                # guessing undocumented ErrorCode meanings or inspecting text.
+                if error.code not in {"access_denied", "rate_limited", "timeout", "provider_error"}:
+                    raise
+                failures.append((label, error.code))
+                continue
+            if not snapshot.complete:
+                raise _Stop("invalid_response")
+            if snapshot.credential_generation != generation:
+                raise _Stop("credentials_invalid")
+            successful_accounts += 1
+            source_rows += discovery._source_rows
+            for row in snapshot.listed_sites:
+                # Input order decides ties, but a verified row always beats an
+                # earlier unverified one. One row and one route per exact URL.
+                if row.url not in sites or (row.is_verified and not sites[row.url].is_verified):
+                    sites[row.url] = row.model_copy(update={"account": label})
+                if row.is_verified and row.url not in routes:
+                    routes[row.url] = account
+        self._loader.require_generation(generation)
+        if request.operation != BingOperation.GET_USER_SITES and request.site_url not in routes:
+            if failures:
+                raise _AccountFailure(failures)
+            raise _Stop("site_denied")
+        if not successful_accounts and failures:
+            raise _AccountFailure(failures)
+        snapshot = BingDiscoverySnapshot(
+            credential_generation=generation, listed_sites=tuple(sites[url] for url in sorted(sites)),
+            eligible_sites=frozenset(routes), invalid_rows=0, complete=True)
+        return (snapshot, source_rows, routes.get(request.site_url, self),
+                [f"{label}_{code}" for label, code in failures])
 
     def _attempt(self, request, budget, *, expected_generation=None):
         if not budget.remaining() or not _GLOBAL.slot.acquire(timeout=budget.remaining()):
@@ -657,8 +756,8 @@ class BingReadClient:
                 gate.check()
                 chunks.append(chunk)
             body = b"".join(chunks)
-            _reject_reflection(dict(response.headers), key)
-            _reject_reflection(body.decode("utf-8", errors="replace"), key)
+            self._reject_all(dict(response.headers), key)
+            self._reject_all(body.decode("utf-8", errors="replace"), key)
             try:
                 parsed = json.loads(
                     body.decode("utf-8", errors="strict"), object_pairs_hook=_unique,
@@ -667,7 +766,7 @@ class BingReadClient:
                 if response.status_code == 200:
                     raise _Stop("invalid_response") from None
             else:
-                _reject_reflection(parsed, key)
+                self._reject_all(parsed, key)
             result = BingRawResponse(status_code=response.status_code,
                                      retry_after=response.headers.get("Retry-After"), body=body,
                                      credential_generation=generation)

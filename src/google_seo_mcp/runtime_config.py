@@ -91,12 +91,27 @@ class ProductionRuntimeConfig(BaseModel):
     bing_credentials_file: Path = Field(
         default=Path("/run/secrets/bing-webmaster.json"), repr=False
     )
+    bing_additional_credentials_files: tuple[Path, ...] = Field(default=(), repr=False)
     require_bing_credentials: bool = Field(default=False, strict=True)
     allow_indexnow: bool = Field(default=False, strict=True)
     allow_local_files: bool = Field(default=False, strict=True)
     allow_private_fetch: bool = Field(default=False, strict=True)
     allow_destructive: bool = Field(default=False, strict=True)
     debug: bool = Field(default=False, strict=True)
+
+    @field_validator("bing_additional_credentials_files", mode="before")
+    @classmethod
+    def validate_bing_additional_paths(cls, value):
+        if not isinstance(value, (tuple, list)) or len(value) > 3:
+            raise ValueError("invalid Bing credential paths")
+        return tuple(cls.validate_path(path) for path in value)
+
+    @model_validator(mode="after")
+    def distinct_bing_paths(self):
+        paths = (self.bing_credentials_file,) + self.bing_additional_credentials_files
+        if None in paths or len(set(paths)) != len(paths):
+            raise ValueError("invalid Bing credential paths")
+        return self
 
     @field_validator("pagespeed_api_key_file")
     @classmethod
@@ -295,6 +310,10 @@ def load_runtime_config(
                 "GOOGLE_SEO_BING_CREDENTIALS_FILE", "/run/secrets/bing-webmaster.json"
             ),
 
+            "bing_additional_credentials_files": tuple(
+                part.strip() for part in environment.get(
+                    "GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES", "").split(",")
+            ) if environment.get("GOOGLE_SEO_BING_ADDITIONAL_CREDENTIALS_FILES", "") else (),
         }
         for field, variable in (
             ("accepted_hosts", "GOOGLE_SEO_ACCEPTED_HOSTS"),

@@ -172,6 +172,10 @@ class _Boundary:
         # Defaults are the approved runtime defaults; explicit None stays absent.
         key = getattr(config, "bing_credentials_file", _DEFAULT_KEY)
         self.key = Path(key) if key else None
+        additional = getattr(config, "bing_additional_credentials_files", ())
+        if not isinstance(additional, (tuple, list)) or len(additional) > 3:
+            raise ValueError("invalid_bing_configuration")
+        self.additional = tuple(Path(path) for path in additional)
         # Opaque composition identity, never derived from credential material.
         self.generation = uuid4().hex
         self.lock = threading.RLock()
@@ -185,28 +189,33 @@ class _Boundary:
                 return "invalid", None
             descriptors = []
             key = _HeldDocument(self.key, 16384, BingCredentialDocument)
+            keys = [key] + [_HeldDocument(path, 16384, BingCredentialDocument)
+                            for path in self.additional]
             result = ("invalid", None)
             cleanup_failed = False
             cleanup_cancelled = None
             request_control = None
             try:
-                key.acquire(descriptors)
-                key.read_candidate()
-                key.observe(descriptors)
-                current = (key.state, key.signature())
+                for candidate in keys:
+                    candidate.acquire(descriptors)
+                for candidate in keys:
+                    candidate.read_candidate()
+                for candidate in keys:
+                    candidate.observe(descriptors)
+                current = tuple((candidate.state, candidate.signature()) for candidate in keys)
                 if self.snapshot is None:
                     self.snapshot = current
                 elif current != self.snapshot:
                     self.invalidated = True
-                if key.state == "invalid":
+                if any(candidate.state == "invalid" for candidate in keys):
                     self.invalidated = self.custody_failed = True
-                elif key.state == "pending":
+                elif any(candidate.state == "pending" for candidate in keys):
                     result = ("pending", None)
                 elif not self.invalidated:
                     # Logical admission with original/verification handles held.
                     # Each final observation has its own instant: this is NOT an
                     # atomic transaction or protection after the last check.
-                    result = ("available", key.document)
+                    result = ("available", tuple(candidate.document for candidate in keys))
             except BaseException as error:
                 # Explicit local unwind state: ambient caller handlers are irrelevant.
                 if not isinstance(error, Exception):
@@ -258,10 +267,23 @@ class BingCredentialLoader:
             self._boundary = _boundary
 
     def load(self) -> BingCredentialDocument:
+        return self.load_all()[0]
+
+    def load_all(self) -> tuple[BingCredentialDocument, ...]:
         state, document = self._boundary.inspect() if self._boundary else ("pending", None)
         if state != "available":
             _refuse("credentials_missing" if state == "pending" else "credentials_invalid")
         return document
+
+    @property
+    def account_count(self) -> int:
+        boundary = getattr(self, "_boundary", None)
+        return 1 + len(boundary.additional) if boundary else 1
+
+    def for_account(self, index: int):
+        if not 0 <= index < self.account_count:
+            _refuse("credentials_invalid")
+        return _AccountCredentialLoader(self, index)
 
     def generation(self) -> str:
         """Fresh local custody observation, not provider grants or cached readiness."""
@@ -276,6 +298,25 @@ class BingCredentialLoader:
         """
         if self.generation() != expected:
             _refuse("credentials_invalid")
+
+
+class _AccountCredentialLoader:
+    """Request-local positional view; every observation admits the whole set."""
+
+    def __init__(self, parent, index):
+        self.parent, self.index = parent, index
+
+    def load_all(self):
+        return self.parent.load_all()
+
+    def load(self):
+        return self.load_all()[self.index]
+
+    def generation(self):
+        return self.parent.generation()
+
+    def require_generation(self, expected):
+        self.parent.require_generation(expected)
 
 
 def _refuse(code):

@@ -1,5 +1,76 @@
 # Decisions — integration
 
+## P14-R1 — acceptance confirms no runtime rebuild
+
+Saved v2 rendering and load_runtime_config checks pass; full suite passes 5,364
+cases with two existing skips and no failures. Tests are unchanged. Runtime/build
+Git objects equal both original P14 head and candidate source. Keep p14-cand as-is;
+all 16 containers have unchanged ID/image/start/restart/health metadata. Release
+is not performed or re-proven here; production's command authority is the
+Coordinator's dispatch. Existing post-approval release/AC-6 gates remain.
+
+## P14-R1 — correct Compose forwarding and production release procedure
+
+Coordinator review confirms two FR-2/FR-10 defects. Ship the additional-file
+mapping in Git; do not ask the operator to edit production Compose. Empty/unset
+means no extra files. Compare rendered configuration with origin/main at
+1dea5c036f6f9462803a16adb3930e6253ffa1ec; local main is stale and is not the
+review base. Use synthetic values only; never open production deploy.env.
+
+Use the exact Coordinator-provided Compose v2 plugin command for release and
+rollback, with explicit project/file/service, --no-build --no-deps --pull never
+--force-recreate. This supersedes P14's v1-derived release recommendation below;
+retain that observation only as historical staging evidence and a short fallback.
+Keep the reviewed mapping on rollback; remove/empty only the setting and restore
+the previous image. Name protected deploy.env by role, not location.
+No image rebuild: src, Dockerfile and requirements-production.lock must remain
+identical to both 1980919 and candidate source e3045cf. Keep p14-cand untouched.
+
+
+
+## P14 — staging recovery and handoff
+
+Single-account real-provider comparison completed and was persisted before the
+Compose-v1 force-recreate failed. Readback found only P14 stopped/renamed. Verify
+its owner/source/expiry/image/stopped state, remove only that artifact, and use
+clean-create with the same image, configuration and retained state volume. Do not
+repeat production calls or touch an earlier candidate. The second-account proof
+uses actual installed tool functions in the candidate; hosted SDK was exercised
+by the single-account proof. All required provider outcomes pass.
+
+Use service-only stop/remove/create in the release runbook to avoid the observed
+Compose recreate path. No production recreation was tested or authorized here.
+No new dependency/base-image change or current vulnerability-feed clearance is
+claimed. Existing release qualification and CEO approval remain with Coordinator.
+Hand off P14 artifacts, candidate and volume through ORIGIN expiry 2026-12-28;
+one-shot and failed-recreate containers are removed, earlier work remains untouched.
+
+## P14 — validation environment and error-code compatibility
+
+Default `/tmp` is mounted noexec. Real executable-fixture audit tests fail there
+before their intended assertions. Options: use existing executable work-mount
+pytest basetemp (chosen, matches P12); change host mount controls (unnecessary and
+outside scope); weaken/mock executable assertions (rejected). All 50 affected
+audit-path tests pass on the work mount. Earlier default-temp runs are diagnostic
+only, not final acceptance; no project source fix is needed for this environment.
+
+Bing already maps HTTP 400/JSON provider faults, including some rejected keys, to
+opaque provider_error. Preserve this single-account contract and permit bounded
+account_N_provider_error warnings/partial discovery; never infer undocumented
+ErrorCode meanings. Fake tests cover HTTP 400 and HTTP 200 fault bodies as well as
+403, 429 and transport timeout. A healthy empty inventory remains empty plus a
+failed-account warning, not a false overall account failure.
+
+## P14 — approved scope and bounded design
+
+Approval hash verified against immutable PRD-v1. Cap is three additional files,
+four accounts total. Preserve primary path/version/file and single-file tests.
+Whole-set local custody fails closed; only upstream rejected/rate-limited/timed-out
+accounts permit partial discovery. Verified ties use lowest position. Existing
+request deadline/rate/slot gates remain. No new dependency or protocol inputs.
+AC-6 remains Coordinator-owned after CEO-approved release and second-key install.
+No credentials/vault access, production mutation, earlier candidate or timer change.
+
 ### P12 final verification and staging recovery
 
 Final complete frozen-source run: 5,289 passed, one deliberate installed-runtime
