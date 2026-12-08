@@ -323,6 +323,7 @@ class BingPeriod(BingModel):
 
 class BingSiteRecord(RawBingSite):
     kind: Literal["site"] = "site"
+    account: Literal["account_1", "account_2", "account_3", "account_4"] = "account_1"
 
 
 class BingDiscoverySnapshot(BingModel):
@@ -426,6 +427,10 @@ BingRecord = Annotated[
     Field(discriminator="kind"),
 ]
 BingWarning = Literal[
+    "account_1_provider_error", "account_2_provider_error", "account_3_provider_error", "account_4_provider_error",
+    "account_1_access_denied", "account_2_access_denied", "account_3_access_denied", "account_4_access_denied",
+    "account_1_rate_limited", "account_2_rate_limited", "account_3_rate_limited", "account_4_rate_limited",
+    "account_1_timeout", "account_2_timeout", "account_3_timeout", "account_4_timeout",
     "local_date_filter",
     "utc_date_filter",
     "local_limit",
