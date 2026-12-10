@@ -36,6 +36,7 @@ from .bing import tools as bing_tools
 from .consumer_auth import (
     AuthenticatedConsumer, _HOSTED_AUDIT_MARKER, _audit_tool_names, _hosted_audit_message,
     consumer_context, emit_hosted_audit, request_id_context, google_request_count,
+    gsc_skipped_properties,
 )
 from .runtime_config import (
     ProductionRuntimeConfig,
@@ -320,6 +321,8 @@ class PolicyToolManager(ToolManager):
         code = None
         count = [0]
         count_token = google_request_count.set(count)
+        skipped = [0]
+        skipped_token = gsc_skipped_properties.set(skipped)
         paging_token = gsc_paging_used.set([False])
         safe_name = name if self.policy.is_tool_allowed(name) else "denied"
         try:
@@ -344,6 +347,7 @@ class PolicyToolManager(ToolManager):
             raise ToolError(code) from None
         finally:
             google_request_count.reset(count_token)
+            gsc_skipped_properties.reset(skipped_token)
             gsc_paging_used.reset(paging_token)
             consumer = consumer_context.get()
             request_id = request_id_context.get()
@@ -357,6 +361,8 @@ class PolicyToolManager(ToolManager):
                 "tool": safe_name, "outcome": outcome,
                 "code": code, "google_requests": count[0],
                 "duration_ms": round((time.monotonic() - started) * 1000, 3),
+                # Only when some were left out, so other lines keep their shape.
+                **({"skipped_properties": skipped[0]} if skipped[0] else {}),
             })
 
 
