@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from google.analytics.admin_v1beta.types import ListAccountSummariesResponse
 
+from ..consumer_auth import gsc_skipped_properties
 from .clients import _safe_boundary
 from .models import (
     ACCOUNT_IDS, GoogleAccountError, GoogleDiscoverySnapshot, GoogleProvider, GoogleRequestDeadline,
@@ -20,6 +21,9 @@ from .models import (
 GSC_READ_PERMISSIONS = frozenset({"siteOwner", "siteFullUser", "siteRestrictedUser"})
 _PERMISSIONS = GSC_READ_PERMISSIONS | {"siteUnverifiedUser"}
 _MAX_PAGES, _MAX_PROPERTIES = 1000, 10000
+# Search Console also lists properties that are not websites (for example
+# sc-creator-profile:). Such an identifier has a scheme other than these three.
+_NON_WEBSITE = re.compile(r"(?!https?:|sc-domain:)[a-z][a-z0-9+.-]*:")
 
 
 def _incomplete():
@@ -64,7 +68,17 @@ def _gsc(sdk, deadline, limits=None):
             raise _incomplete()
     rows = {}
     for entry in entries:
-        if type(entry) is not dict or set(entry) != {"siteUrl", "permissionLevel"}:
+        # Extra provider fields are ignored and never returned; only the two
+        # fields below are read. A missing one still makes discovery incomplete.
+        if type(entry) is not dict or "siteUrl" not in entry:
+            raise _incomplete()
+        if _NON_WEBSITE.match(_text(entry["siteUrl"])):
+            # Not a website: never a member, so never routable, and it must not
+            # block the websites. Counted for the audit log.
+            if limits is not None:
+                limits["skipped"] = limits.get("skipped", 0) + 1
+            continue
+        if "permissionLevel" not in entry:
             raise _incomplete()
         property_id = valid_gsc_id(entry["siteUrl"])
         permission = _text(entry["permissionLevel"], 128)
@@ -206,6 +220,10 @@ class GooglePropertyDiscovery:
             except Exception:
                 statuses[account] = "provider_unavailable"
         complete = all(state == "available" for state in statuses.values())
+        skipped = gsc_skipped_properties.get()
+        if skipped is not None:
+            # One tool call can discover more than once; report one listing.
+            skipped[0] = max(skipped[0], limits.get("skipped", 0))
         try:
             self._clients.require_generation(generation)
             deadline.require_remaining()

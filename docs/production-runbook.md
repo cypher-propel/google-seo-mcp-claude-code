@@ -1082,6 +1082,12 @@ presence as session validity, or change to stateful mode to manufacture refusals
 After an approved release, inspect the next real connector run and group by these
 fields. These diagnostics cannot recover the cause of historical pre-release 400s.
 
+A tool line may also carry `skipped_properties`: how many entries of the Search
+Console site list were not websites (for example `sc-creator-profile:`) and were
+left out. It is only a count; it is absent when nothing was skipped. A failed
+account, or a malformed website entry, still refuses with
+`agency_discovery_incomplete`.
+
 ## ARCHIVE — initial rollout, canary and rollback sequence
 
 The initial new-route/pending-first sequence below is historical, not active

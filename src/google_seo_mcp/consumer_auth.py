@@ -185,6 +185,11 @@ def _bounded_audit_payload(payload: dict) -> dict | None:
         if type(count) is not int or not 0 <= count <= 2**63 - 1:
             return None
         safe["google_requests"] = count
+    if "skipped_properties" in payload:
+        skipped = payload["skipped_properties"]
+        if type(skipped) is not int or not 1 <= skipped <= 10000:
+            return None
+        safe["skipped_properties"] = skipped
     if "route" in payload:
         route = payload["route"]
         if type(route) is not str or route not in OAUTH_AUDIT_ROUTES:
@@ -297,6 +302,8 @@ consumer_context: ContextVar[AuthenticatedConsumer | None] = ContextVar(
 request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
 # Mutable request-local cell survives AnyIO context copying into sync workers.
 google_request_count: ContextVar[list[int] | None] = ContextVar("google_request_count", default=None)
+# Search Console properties left out of this call's discovery: not websites.
+gsc_skipped_properties: ContextVar[list[int] | None] = ContextVar("gsc_skipped_properties", default=None)
 
 
 def _unique_object(pairs):
